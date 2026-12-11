@@ -89,6 +89,9 @@
     <button onclick="stopPlay()">⏹ Parar</button>
     <button id="btnLoop" onclick="toggleLoop()">🔁 Loop</button>
     <button id="btnMetro" onclick="toggleMetronome()">⏱️ Metrônomo</button>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;" title="Volume geral da orquestra">
+      🔊 <input type="range" id="masterVolSlider" min="0.1" max="1.5" step="0.05" value="1.0" style="width:68px;" oninput="masterVolume = Number(this.value)" />
+    </label>
     <button id="btnUndo" onclick="undoAction()" title="Desfazer (Ctrl+Z)" disabled>↩</button>
     <button id="btnRedo" onclick="redoAction()" title="Refazer (Ctrl+Y)" disabled>↪</button>
     <button class="gold" onclick="abrirModal('modalTranscricao')">🎬 YouTube / Áudio / Mic</button>
@@ -208,7 +211,7 @@
     <button onclick="editarLetraSelecionada()">🎤 Letra</button>
     <button onclick="removerUltimaNota()">⌫</button>
   </div>
-  <span class="status-pill" id="dbStatus">● Fase 3: Enarmonia, Claves de Dó &amp; Ritornelos</span>
+  <span class="status-pill" id="dbStatus">● Fase 4: Timbres Orquestrais Expressivos</span>
 </div>
 
 <div class="workspace">
@@ -277,6 +280,13 @@
       </select>
     </div>
     <div class="field">
+      <label>Pós-processamento de Transcrição</label>
+      <select id="transcPosProcess">
+        <option value="none" selected>Manter melodia limpa</option>
+        <option value="harmonize">Cifrar harmonia automaticamente após transcrever</option>
+      </select>
+    </div>
+    <div class="field">
       <label>Link do YouTube</label>
       <div style="display:flex; gap:8px;">
         <input type="text" id="ytUrlInput" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;" />
@@ -321,7 +331,6 @@ const DIATONIC_MAP = { C:0, D:1, E:2, F:3, G:4, A:5, B:6 };
 const REV_DIATONIC = ["C","D","E","F","G","A","B"];
 const STEP_BASE_SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-// Armaduras até 7 sustenidos (Dó# Maior) e 7 bemóis (Dób Maior)
 const SHARP_ORDER = ["F","C","G","D","A","E","B"];
 const FLAT_ORDER  = ["B","E","A","D","G","C","F"];
 const KEY_POS_TREBLE_SHARP = [38, 35, 39, 36, 33, 37, 34];
@@ -336,12 +345,13 @@ const KEY_POS_TENOR_FLAT   = [29, 25, 28, 24, 27, 23, 26];
 let savedScoresCache = [];
 let undoStack = [];
 let redoStack = [];
+let masterVolume = 1.0;
 
 function getTopLineDiatonic(clef) {
-  if (clef === "bass") return 26;   // Lá3
-  if (clef === "alto") return 32;   // Sol4 (Dó4 na 3ª linha = 28)
-  if (clef === "tenor") return 30;  // Mi4 (Dó4 na 4ª linha = 28)
-  return 38;                        // Fá5 (Sol4 na 2ª linha = 32)
+  if (clef === "bass") return 26;
+  if (clef === "alto") return 32;
+  if (clef === "tenor") return 30;
+  return 38;
 }
 
 function getKeySigPosList(clef, isSharp) {
@@ -626,7 +636,6 @@ function midiToNote(midi, useFlats = false) {
 }
 function getDiatonicIndex(step, octave) { return octave * 7 + DIATONIC_MAP[step[0]]; }
 
-// Calcula o objeto { step, octave, alter } respeitando preferência enarmônica explícita ou armadura
 function resolvePitchSpelling(p, transposeSemitones, transposedView, useFlats) {
   if (transposedView && p.step && p.octave !== undefined) {
     const baseLetter = p.step[0];
@@ -659,7 +668,6 @@ function alternarEnarmoniaSelecionada() {
   const curAlter = topP.alter !== undefined ? topP.alter : (topP.step.includes("#") ? 1 : (topP.step.includes("b") ? -1 : 0));
   const curIdx = DIATONIC_MAP[curLetter];
 
-  // Tenta mover 1 grau diatônico acima (ex: C# -> Db, E -> Fb, B -> Cb) ou abaixo (ex: Db -> C#, F -> E#, C -> B#)
   const candidates = [];
   [-1, 1].forEach(dir => {
     let nextOct = topP.octave;
@@ -1190,7 +1198,6 @@ function renderScore() {
         const hasBothVoices = mObj.v1.items.length > 0 && mObj.v2.items.length > 0;
         const marks = (state.measureMarks && state.measureMarks[globalM]) || {};
 
-        // Estado de acidentes ocorrentes por compasso (chave: "C4" -> -1, 0, +1)
         const measureAccState = new Map();
         const getKeyAlterForLetter = (letter) => {
           if (!activeSigLetters.includes(letter)) return 0;
@@ -1203,7 +1210,6 @@ function renderScore() {
         mNumTxt.textContent = (state.pickup && globalM === 0) ? "Anacruse" : displayMNumber;
         svg.appendChild(mNumTxt);
 
-        // Casa de 1ª ou 2ª vez (Volta bracket)
         if (marks.ending === 1 || marks.ending === 2) {
           const vPath = document.createElementNS(svgNS, "path");
           const vx1 = curX + 2, vx2 = curX + mWidth - 8;
@@ -1217,7 +1223,6 @@ function renderScore() {
           svg.appendChild(vTxt);
         }
 
-        // Início de Ritornelo (|:)
         if (marks.repeatStart) {
           const rx = curX + 2;
           const rThick = document.createElementNS(svgNS, "line");
@@ -1263,7 +1268,6 @@ function renderScore() {
               const dIdx = getDiatonicIndex(sp.letter, sp.octave);
               const y = topY + (topLineDiatonic - dIdx) * stepPx;
 
-              // Avalia necessidade de acidente explícito no compasso (Bohumil Med)
               const degreeKey = `${sp.letter}${sp.octave}`;
               const activeAlterInMeasure = measureAccState.has(degreeKey)
                 ? measureAccState.get(degreeKey)
@@ -1382,7 +1386,6 @@ function renderScore() {
               svg.appendChild(dyn);
             }
 
-            // Fermata (𝄐) sobre a nota ou pausa
             if (n.fermata) {
               const fy = n.isRest ? (topY - 6) : Math.min(topY - 8, yHighest - 14);
               const fArc = document.createElementNS(svgNS, "path");
@@ -1923,7 +1926,7 @@ function editarLetraSelecionada() {
   if (val !== null) { pushHistory(); inst.notes[idx].lyric = val; renderScore(); }
 }
 
-// MusicXML com Clave de Dó, Ritornelos, Casas e Enarmonia
+// MusicXML
 function escXml(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function getXmlClefAttrs(clef) {
   if (clef === "bass") return { sign: "F", line: "4" };
@@ -2310,7 +2313,7 @@ function importarMIDI(event) {
   reader.readAsArrayBuffer(file);
 }
 
-// Síntese de Áudio Polifônica com Execução Real de Ritornelos, Casas e Fermatas
+// Fase 4: Síntese Orquestral Enriquecida + Ritornelos, Casas e Fermatas
 let audioCtx = null, playTimers = [], loopTimer = null, isPlaying = false;
 
 function ensureAudioContext() {
@@ -2318,26 +2321,93 @@ function ensureAudioContext() {
   if (audioCtx.state === "suspended") audioCtx.resume();
 }
 
+function spawnVoiceOsc(freq, now, actualDur, dynGain, family, detuneCents = 0, vibratoDepth = 0) {
+  const osc = audioCtx.createOscillator();
+  const filter = audioCtx.createBiquadFilter();
+  const gain = audioCtx.createGain();
+
+  osc.frequency.setValueAtTime(freq, now);
+  if (detuneCents) osc.detune.setValueAtTime(detuneCents, now);
+
+  if (vibratoDepth > 0 && actualDur > 0.25) {
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo.frequency.setValueAtTime(5.2, now);
+    lfoGain.gain.setValueAtTime(vibratoDepth, now);
+    lfo.connect(lfoGain);
+    lfoGain.connect(osc.detune);
+    lfo.start(now + 0.08);
+    lfo.stop(now + actualDur);
+  }
+
+  if (family === "strings") {
+    osc.type = "sawtooth";
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(480, now);
+    filter.frequency.exponentialRampToValueAtTime(1450, now + Math.min(0.18, actualDur * 0.4));
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(dynGain, now + Math.min(0.11, actualDur * 0.35));
+    gain.gain.exponentialRampToValueAtTime(0.001, now + actualDur);
+  } else if (family === "brass") {
+    osc.type = "sawtooth";
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(520, now);
+    filter.frequency.exponentialRampToValueAtTime(2400, now + Math.min(0.12, actualDur * 0.3));
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(dynGain * 1.05, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + actualDur);
+  } else if (family === "reed") {
+    osc.type = "square";
+    filter.type = "lowpass";
+    filter.Q.setValueAtTime(2.2, now);
+    filter.frequency.setValueAtTime(1400, now);
+    filter.frequency.exponentialRampToValueAtTime(920, now + actualDur);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(dynGain * 0.72, now + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + actualDur);
+  } else if (family === "woodwind") {
+    osc.type = "triangle";
+    filter.type = "bandpass";
+    filter.Q.setValueAtTime(1.1, now);
+    filter.frequency.setValueAtTime(Math.max(500, freq * 2.2), now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(dynGain * 0.9, now + 0.045);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + actualDur);
+  } else {
+    // piano
+    osc.type = "triangle";
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(3200, now);
+    filter.frequency.exponentialRampToValueAtTime(850, now + actualDur);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(dynGain, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + actualDur);
+  }
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start(now);
+  osc.stop(now + actualDur + 0.02);
+}
+
 function playTone(midi, durationSec = 0.4, instTranspose = 0, family = "piano", dynamic = "mf", artic = "", gainScale = 1.0) {
   ensureAudioContext();
   const now = audioCtx.currentTime;
   const freq = 440 * Math.pow(2, ((midi - instTranspose) - 69) / 12);
-  let dynGain = (({ pp: 0.06, p: 0.1, mp: 0.14, mf: 0.18, f: 0.24, ff: 0.3 })[dynamic] || 0.18) * gainScale;
-  if (artic === "accent") dynGain = Math.min(0.36, dynGain * 1.25);
+  let dynGain = (({ pp: 0.06, p: 0.1, mp: 0.14, mf: 0.18, f: 0.24, ff: 0.3 })[dynamic] || 0.18) * gainScale * masterVolume;
+  if (artic === "accent") dynGain = Math.min(0.42, dynGain * 1.25);
   const actualDur = artic === "staccato" ? Math.max(0.08, durationSec * 0.45) : durationSec;
 
-  const osc = audioCtx.createOscillator(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
-  if (family === "reed" || family === "brass") { osc.type = "sawtooth"; filter.type = "lowpass"; filter.frequency.setValueAtTime(family === "reed" ? 1350 : 1900, now); }
-  else if (family === "strings") { osc.type = "sawtooth"; filter.type = "lowpass"; filter.frequency.setValueAtTime(1100, now); }
-  else if (family === "woodwind") { osc.type = "sine"; filter.type = "lowpass"; filter.frequency.setValueAtTime(2400, now); }
-  else { osc.type = "triangle"; filter.type = "lowpass"; filter.frequency.setValueAtTime(2800, now); }
-
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(dynGain, now + 0.03);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + actualDur);
-  osc.frequency.value = freq;
-  osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-  osc.start(now); osc.stop(now + actualDur);
+  if (family === "strings") {
+    spawnVoiceOsc(freq, now, actualDur, dynGain * 0.65, "strings", -7, 14);
+    spawnVoiceOsc(freq, now, actualDur, dynGain * 0.65, "strings", +7, 14);
+  } else if (family === "piano") {
+    spawnVoiceOsc(freq, now, actualDur, dynGain * 0.85, "piano", 0, 0);
+    spawnVoiceOsc(freq * 2, now, Math.min(actualDur, 0.35), dynGain * 0.22, "piano", 0, 0);
+  } else {
+    spawnVoiceOsc(freq, now, actualDur, dynGain, family, 0, family === "woodwind" ? 8 : 0);
+  }
 }
 
 function playChord(pitches, durationSec = 0.4, instTranspose = 0, family = "piano", dynamic = "mf", artic = "") {
@@ -2351,7 +2421,7 @@ function playClick(accent = false) {
   ensureAudioContext();
   const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
   osc.type = "sine"; osc.frequency.value = accent ? 1100 : 780;
-  gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  gain.gain.setValueAtTime(0.12 * masterVolume, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
   osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.05);
 }
 
@@ -2407,7 +2477,6 @@ function scheduleCycle(startMeasureIdx) {
     const capTicks = getMeasureCapacityTicks(getTimeSigForMeasure(mIdx));
     let stepDurationSec = (capTicks / TPQ) * beatSec;
 
-    // Verifica se há fermata neste compasso em algum instrumento ativo
     state.instruments.forEach((inst, iIdx) => {
       if (inst.muted || (anySolo && !inst.solo)) return;
       const mObj = instMeasuresList[iIdx][mIdx];
@@ -2622,11 +2691,13 @@ function aplicarTranscricao(instIdx, data) {
   pushHistory();
   state.bpm = data.bpm || state.bpm;
   if (data.titulo) { state.titulo = data.titulo; document.getElementById("scoreTitle").value = state.titulo; }
-  state.instruments[instIdx].notes = data.eventos.map(ev => migrarEvento({ ...ev, voice: 1, chord: "", lyric: "", dynamic: "", artic: "", fermata: false, tie: false }));
+  state.instruments[instIdx].notes = data.eventos.map(ev => migrarEvento({ ...ev, voice: state.activeVoice || 1, chord: "", lyric: "", dynamic: "", artic: "", fermata: false, tie: false }));
   state.selectedInst = instIdx;
   state.selectedNoteIdx = null;
-  state.activeVoice = 1;
   renderAll();
+  if (document.getElementById("transcPosProcess")?.value === "harmonize") {
+    analisarHarmonia();
+  }
 }
 function abrirModal(id) {
   if (id === "modalTranscricao") {
