@@ -1,50 +1,90 @@
 import os
+import re
+import sqlite3
 import tempfile
+import shutil
 from datetime import datetime
-from typing import Optional
+from typing import List, Optional
 
-import librosa
 import numpy as np
+import librosa
 import yt_dlp
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-from sqlalchemy import Column, DateTime, Integer, String, Text, create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
 
-app = FastAPI(title="Iza — Estúdio Orquestral (Maiza Dos Santos Leão)")
+app = FastAPI(title="Iza — Estúdio Orquestral")
 
-# ==========================================================
-# 1. BANCO DE DADOS (POSTGRESQL NA NUVEM / SQLITE LOCAL)
-# ==========================================================
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./iza_local.db")
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-engine = create_engine(DATABASE_URL, pool_pre_ping=True, connect_args=connect_args)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-Base = declarative_base()
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+SQLITE_PATH = os.getenv("SQLITE_PATH", "iza_local.db")
 
-
-class Composicao(Base):
-    __tablename__ = "composicoes"
-
-    id = Column(Integer, primary_key=True, index=True)
-    titulo = Column(String(200), default="Sem título")
-    compositor = Column(String(200), default="Maiza Dos Santos Leão")
-    bpm = Column(Integer, default=104)
-    compasso = Column(String(20), default="4/4")
-    dados_json = Column(Text, nullable=False)
-    criado_em = Column(DateTime, default=datetime.utcnow)
-    atualizado_em = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+try:
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+except ImportError:
+    psycopg2 = None
+    RealDictCursor = None
 
 
-Base.metadata.create_all(bind=engine)
+def get_db_connection():
+    if DATABASE_URL and psycopg2 is not None:
+        conn = psycopg2.connect(DATABASE_URL)
+        return conn, "postgres"
+    conn = sqlite3.connect(SQLITE_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn, "sqlite"
 
 
-class ComposicaoPayload(BaseModel):
+def init_db():
+    conn, kind = get_db_connection()
+    cur = conn.cursor()
+    if kind == "postgres":
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS composicoes (
+                id SERIAL PRIMARY KEY,
+                titulo TEXT NOT NULL,
+                compositor TEXT NOT NULL,
+                bpm INTEGER NOT NULL DEFAULT 104,
+                compasso TEXT NOT NULL DEFAULT '4/4',
+                dados_json TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL
+            )
+            """
+        )
+    else:
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS composicoes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                titulo TEXT NOT NULL,
+                compositor TEXT NOT NULL,
+                bpm INTEGER NOT NULL DEFAULT 104,
+                compasso TEXT NOT NULL DEFAULT '4/4',
+                dados_json TEXT NOT NULL,
+                atualizado_em TEXT NOT NULL
+            )
+            """
+        )
+    conn.commit()
+    cur.close()
+    conn.close()
+
+
+init_db()
+
+
+class ComposicaoIn(BaseModel):
     id: Optional[int] = None
     titulo: str
     compositor: str = "Maiza Dos Santos Leão"
@@ -54,228 +94,379 @@ class ComposicaoPayload(BaseModel):
 
 
 @app.get("/health")
-def health():
-    return {"status": "ok", "app": "Iza", "compositora": "Maiza Dos Santos Leão"}
-
-
-@app.get("/favicon.ico", include_in_schema=False)
-def favicon():
-    svg_icon = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-      <defs>
-        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stop-color="#1B263B"/>
-          <stop offset="100%" stop-color="#2D3E5E"/>
-        </linearGradient>
-      </defs>
-      <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#g)" stroke="#E0A928" stroke-width="3"/>
-      <text x="32" y="40" text-anchor="middle" font-family="Georgia, serif" font-weight="bold" font-size="25" fill="#E0A928">Iza</text>
-    </svg>"""
-    return Response(content=svg_icon, media_type="image/svg+xml")
+@app.get("/api/health")
+def health_check():
+    return {"status": "ok", "app": "Iza — Estúdio Orquestral"}
 
 
 @app.get("/api/composicoes")
 def listar_composicoes():
-    db = SessionLocal()
-    try:
-        registros = db.query(Composicao).order_by(Composicao.atualizado_em.desc()).all()
-        return [
-            {
-                "id": r.id,
-                "titulo": r.titulo,
-                "compositor": r.compositor,
-                "bpm": r.bpm,
-                "compasso": r.compasso,
-                "dados_json": r.dados_json,
-                "atualizado_em": r.atualizado_em.strftime("%d/%m/%Y %H:%M"),
-            }
-            for r in registros
-        ]
-    finally:
-        db.close()
+    conn, kind = get_db_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor) if kind == "postgres" else conn.cursor()
+    cur.execute(
+        "SELECT id, titulo, compositor, bpm, compasso, dados_json, atualizado_em FROM composicoes ORDER BY id DESC"
+    )
+    rows = [dict(r) for r in cur.fetchall()]
+    cur.close()
+    conn.close()
+    return rows
 
 
 @app.post("/api/composicoes")
-def salvar_composicao(payload: ComposicaoPayload):
-    db = SessionLocal()
-    try:
-        if payload.id:
-            existente = db.query(Composicao).filter(Composicao.id == payload.id).first()
-            if existente:
-                existente.titulo = payload.titulo
-                existente.compositor = payload.compositor
-                existente.bpm = payload.bpm
-                existente.compasso = payload.compasso
-                existente.dados_json = payload.dados_json
-                existente.atualizado_em = datetime.utcnow()
-                db.commit()
-                db.refresh(existente)
-                return {"status": "atualizado", "id": existente.id}
+def salvar_composicao(item: ComposicaoIn):
+    agora = datetime.now().strftime("%d/%m/%Y %H:%M")
+    conn, kind = get_db_connection()
+    cur = conn.cursor()
 
-        nova = Composicao(
-            titulo=payload.titulo,
-            compositor=payload.compositor,
-            bpm=payload.bpm,
-            compasso=payload.compasso,
-            dados_json=payload.dados_json,
-        )
-        db.add(nova)
-        db.commit()
-        db.refresh(nova)
-        return {"status": "criado", "id": nova.id}
-    finally:
-        db.close()
+    if item.id:
+        if kind == "postgres":
+            cur.execute(
+                """
+                UPDATE composicoes
+                SET titulo=%s, compositor=%s, bpm=%s, compasso=%s, dados_json=%s, atualizado_em=%s
+                WHERE id=%s
+                """,
+                (item.titulo, item.compositor, item.bpm, item.compasso, item.dados_json, agora, item.id),
+            )
+        else:
+            cur.execute(
+                """
+                UPDATE composicoes
+                SET titulo=?, compositor=?, bpm=?, compasso=?, dados_json=?, atualizado_em=?
+                WHERE id=?
+                """,
+                (item.titulo, item.compositor, item.bpm, item.compasso, item.dados_json, agora, item.id),
+            )
+        comp_id = item.id
+    else:
+        if kind == "postgres":
+            cur.execute(
+                """
+                INSERT INTO composicoes (titulo, compositor, bpm, compasso, dados_json, atualizado_em)
+                VALUES (%s, %s, %s, %s, %s, %s) RETURNING id
+                """,
+                (item.titulo, item.compositor, item.bpm, item.compasso, item.dados_json, agora),
+            )
+            comp_id = cur.fetchone()[0]
+        else:
+            cur.execute(
+                """
+                INSERT INTO composicoes (titulo, compositor, bpm, compasso, dados_json, atualizado_em)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (item.titulo, item.compositor, item.bpm, item.compasso, item.dados_json, agora),
+            )
+            comp_id = cur.lastrowid
+
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"id": comp_id, "atualizado_em": agora}
 
 
 @app.delete("/api/composicoes/{comp_id}")
 def excluir_composicao(comp_id: int):
-    db = SessionLocal()
-    try:
-        item = db.query(Composicao).filter(Composicao.id == comp_id).first()
-        if not item:
-            raise HTTPException(status_code=404, detail="Composição não encontrada")
-        db.delete(item)
-        db.commit()
-        return {"status": "excluido"}
-    finally:
-        db.close()
+    conn, kind = get_db_connection()
+    cur = conn.cursor()
+    if kind == "postgres":
+        cur.execute("DELETE FROM composicoes WHERE id=%s", (comp_id,))
+    else:
+        cur.execute("DELETE FROM composicoes WHERE id=?", (comp_id,))
+    conn.commit()
+    cur.close()
+    conn.close()
+    return {"deleted": comp_id}
 
 
-# ==========================================================
-# 2. MOTOR DE TRANSCRIÇÃO MUSICAL APRIMORADO
-# ==========================================================
-NOMES_NOTAS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+SHARP_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
-def midi_para_obj(midi_num: int):
-    midi_num = max(36, min(96, int(midi_num)))
-    oitava = (midi_num // 12) - 1
-    nome = NOMES_NOTAS[midi_num % 12]
-    return {"midi": midi_num, "step": nome, "octave": oitava}
+def midi_to_note_dict(midi_val: int) -> dict:
+    midi_val = max(36, min(96, int(round(midi_val))))
+    step = SHARP_NAMES[midi_val % 12]
+    octave = (midi_val // 12) - 1
+    return {"midi": midi_val, "step": step, "octave": octave}
 
 
-def quantizar_duracao(segundos: float, bpm: float):
-    duracao_seminima = 60.0 / max(40.0, min(240.0, bpm))
-    opcoes = [
-        ("w", False, 4.0 * duracao_seminima),
-        ("h", True, 3.0 * duracao_seminima),
-        ("h", False, 2.0 * duracao_seminima),
-        ("q", True, 1.5 * duracao_seminima),
-        ("q", False, 1.0 * duracao_seminima),
-        ("8", True, 0.75 * duracao_seminima),
-        ("8", False, 0.5 * duracao_seminima),
-        ("16", False, 0.25 * duracao_seminima),
+def quantize_beats_to_tokens(beats: float) -> List[tuple]:
+    """Converte uma duração em tempos de semínima em uma lista de figuras musicais (duration, dotted)."""
+    if beats <= 0.15:
+        return []
+    tokens = []
+    remaining = round(beats * 4.0) / 4.0
+    catalog = [
+        (4.0, "w", False),
+        (3.0, "h", True),
+        (2.0, "h", False),
+        (1.5, "q", True),
+        (1.0, "q", False),
+        (0.75, "8", True),
+        (0.5, "8", False),
+        (0.25, "16", False),
     ]
-    fig, pontuada, _ = min(opcoes, key=lambda item: abs(item[2] - segundos))
-    return fig, pontuada
+    safety = 0
+    while remaining >= 0.24 and safety < 24:
+        safety += 1
+        matched = False
+        for val, dur, dot in catalog:
+            if remaining + 0.01 >= val:
+                tokens.append((dur, dot))
+                remaining -= val
+                matched = True
+                break
+        if not matched:
+            break
+    return tokens
 
 
-def extrair_partitura_do_audio(caminho_audio: str, transposicao_semitons: int = 0, max_segundos: int = 60):
-    y, sr = librosa.load(caminho_audio, sr=22050, duration=max_segundos, mono=True)
-    if len(y) == 0:
-        raise ValueError("Áudio vazio ou inválido.")
+def transcrever_audio_completo(caminho_audio: str, transposicao: int = 0) -> dict:
+    # Carrega até 240 segundos (4 minutos) para capturar trechos longos e vários compassos
+    y, sr = librosa.load(caminho_audio, sr=22050, mono=True, duration=240.0)
+    if y.size == 0:
+        raise ValueError("Áudio vazio ou ilegível.")
 
-    y_trim, _ = librosa.effects.trim(y, top_db=28)
-    if len(y_trim) > sr * 0.5:
-        y = y_trim
-
-    y_harm, _ = librosa.effects.hpss(y)
+    # Estima andamento (BPM)
     tempo_arr, _ = librosa.beat.beat_track(y=y, sr=sr)
-    bpm_detectado = float(np.atleast_1d(tempo_arr)[0])
-    if bpm_detectado < 50 or bpm_detectado > 210:
-        bpm_detectado = 104.0
+    bpm = float(np.atleast_1d(tempo_arr)[0]) if tempo_arr is not None else 104.0
+    if not (45.0 <= bpm <= 210.0):
+        bpm = 104.0
+    bpm = int(round(bpm))
+    beat_sec = 60.0 / bpm
+    sixteenth_sec = beat_sec / 4.0
 
-    onset_frames = librosa.onset.onset_detect(y=y_harm, sr=sr, backtrack=True, units="frames", delta=0.07)
-    onset_times = librosa.frames_to_time(onset_frames, sr=sr)
-    if len(onset_times) < 2:
-        onset_times = np.arange(0, librosa.get_duration(y=y, sr=sr), 60.0 / bpm_detectado)
+    # Energia RMS para diferenciar notas de silêncios/pausas
+    hop_length = 512
+    rms = librosa.feature.rms(y=y, hop_length=hop_length)[0]
+    noise_floor = max(0.008, float(np.percentile(rms, 18)) * 1.45)
 
-    f0, voiced_flag, _ = librosa.pyin(
-        y_harm,
-        fmin=librosa.note_to_hz("C2"),
-        fmax=librosa.note_to_hz("C7"),
+    # Detecta ataques (onsets) com alta sensibilidade para captar notas rápidas ou suaves
+    onset_frames = librosa.onset.onset_detect(
+        y=y,
         sr=sr,
+        hop_length=hop_length,
+        backtrack=True,
+        delta=0.04,
+        wait=2,
     )
-    times = librosa.times_like(f0, sr=sr)
+    onset_times = list(librosa.frames_to_time(onset_frames, sr=sr, hop_length=hop_length))
+    total_dur = float(librosa.get_duration(y=y, sr=sr))
+
+    if not onset_times:
+        onset_times = [0.0]
+    if onset_times[-1] < total_dur - 0.1:
+        onset_times.append(total_dur)
+
+    # Extrai contorno de altura frame a frame para subdividir notas ligadas (legato)
+    try:
+        f0, _, _ = librosa.pyin(
+            y,
+            fmin=librosa.note_to_hz("C2"),
+            fmax=librosa.note_to_hz("C7"),
+            sr=sr,
+            hop_length=hop_length,
+        )
+    except Exception:
+        f0 = librosa.yin(
+            y,
+            fmin=librosa.note_to_hz("C2"),
+            fmax=librosa.note_to_hz("C7"),
+            sr=sr,
+            hop_length=hop_length,
+        )
+
+    frame_times = librosa.frames_to_time(np.arange(len(f0)), sr=sr, hop_length=hop_length)
+
+    raw_intervals = []
+    for idx in range(len(onset_times) - 1):
+        t0 = onset_times[idx]
+        t1 = onset_times[idx + 1]
+        if t1 - t0 < sixteenth_sec * 0.65:
+            continue
+
+        mask = (frame_times >= t0) & (frame_times < t1)
+        seg_f0 = f0[mask]
+        seg_t = frame_times[mask]
+        valid = ~np.isnan(seg_f0) & (seg_f0 > 0)
+
+        if np.sum(valid) >= 4:
+            midis = librosa.hz_to_midi(seg_f0[valid])
+            v_times = seg_t[valid]
+            sub_start = t0
+            anchor_midi = float(np.median(midis[:2]))
+            for m_val, vt in zip(midis[2:], v_times[2:]):
+                if abs(m_val - anchor_midi) >= 1.35 and (vt - sub_start) >= sixteenth_sec * 0.85:
+                    raw_intervals.append((sub_start, vt))
+                    sub_start = vt
+                    anchor_midi = float(m_val)
+            raw_intervals.append((sub_start, t1))
+        else:
+            raw_intervals.append((t0, t1))
 
     eventos = []
-    for i in range(len(onset_times)):
-        t_ini = onset_times[i]
-        t_fim = onset_times[i + 1] if i + 1 < len(onset_times) else min(t_ini + 1.0, float(times[-1]))
-        dur_seg = max(0.14, float(t_fim - t_ini))
-        fig, pontuada = quantizar_duracao(dur_seg, bpm_detectado)
+    cursor_time = 0.0
 
-        mask = (times >= t_ini) & (times < t_fim) & (~np.isnan(f0)) & voiced_flag
-        if np.any(mask):
-            freq_mediana = float(np.median(f0[mask]))
-            midi_real = int(round(librosa.hz_to_midi(freq_mediana)))
-            nota_info = midi_para_obj(midi_real + transposicao_semitons)
-            eventos.append({"isRest": False, "duration": fig, "dotted": pontuada, **nota_info})
-        else:
-            if eventos and not eventos[-1]["isRest"]:
-                eventos.append({"isRest": True, "duration": fig, "dotted": False, "midi": 71, "step": "B", "octave": 4})
+    # Pausa inicial se a primeira nota começar após o tempo 1
+    if raw_intervals and raw_intervals[0][0] >= sixteenth_sec * 0.9:
+        init_beats = raw_intervals[0][0] / beat_sec
+        for dur, dot in quantize_beats_to_tokens(init_beats):
+            eventos.append(
+                {
+                    "midi": 71,
+                    "step": "B",
+                    "octave": 4,
+                    "duration": dur,
+                    "dotted": dot,
+                    "isRest": True,
+                }
+            )
+        cursor_time = raw_intervals[0][0]
 
-        if len(eventos) >= 120:
+    for t0, t1 in raw_intervals:
+        if len(eventos) >= 800:
             break
 
-    return {"bpm": round(bpm_detectado), "eventos": eventos}
+        # Insere pausas explícitas quando há silêncio ou respiro entre notas
+        gap = t0 - cursor_time
+        if gap >= sixteenth_sec * 0.85:
+            for dur, dot in quantize_beats_to_tokens(gap / beat_sec):
+                eventos.append(
+                    {
+                        "midi": 71,
+                        "step": "B",
+                        "octave": 4,
+                        "duration": dur,
+                        "dotted": dot,
+                        "isRest": True,
+                    }
+                )
 
+        seg_dur = t1 - t0
+        tokens = quantize_beats_to_tokens(seg_dur / beat_sec)
+        if not tokens:
+            cursor_time = t1
+            continue
 
-@app.post("/api/transcrever-youtube")
-def transcrever_youtube(url: str = Form(...), transposicao: int = Form(0), duracao_max: int = Form(60)):
-    if "youtube.com" not in url and "youtu.be" not in url:
-        raise HTTPException(status_code=400, detail="Informe um link válido do YouTube.")
+        f_start = librosa.time_to_frames(t0, sr=sr, hop_length=hop_length)
+        f_end = max(f_start + 1, librosa.time_to_frames(t1, sr=sr, hop_length=hop_length))
+        seg_rms = float(np.mean(rms[f_start:f_end])) if f_start < len(rms) else 0.0
+        seg_f0 = f0[f_start:f_end] if f_start < len(f0) else np.array([])
+        valid_f0 = seg_f0[~np.isnan(seg_f0) & (seg_f0 > 0)] if seg_f0.size > 0 else np.array([])
 
-    try:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            ydl_opts = {
-                "format": "bestaudio/best",
-                "outtmpl": os.path.join(tmpdir, "musica.%(ext)s"),
-                "postprocessors": [{"key": "FFmpegExtractAudio", "preferredcodec": "wav", "preferredquality": "192"}],
-                "extractor_args": {"youtube": {"player_client": ["android", "web"]}},
-                "noplaylist": True,
-                "quiet": True,
-            }
-            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-                info = ydl.extract_info(url, download=True)
-                titulo_video = info.get("title", "Arranjo do YouTube")
+        if seg_rms < noise_floor or valid_f0.size == 0:
+            for dur, dot in tokens:
+                eventos.append(
+                    {
+                        "midi": 71,
+                        "step": "B",
+                        "octave": 4,
+                        "duration": dur,
+                        "dotted": dot,
+                        "isRest": True,
+                    }
+                )
+        else:
+            midi_concert = float(np.median(librosa.hz_to_midi(valid_f0)))
+            note_info = midi_to_note_dict(midi_concert + transposicao)
+            for dur, dot in tokens:
+                eventos.append(
+                    {
+                        "midi": note_info["midi"],
+                        "step": note_info["step"],
+                        "octave": note_info["octave"],
+                        "duration": dur,
+                        "dotted": dot,
+                        "isRest": False,
+                    }
+                )
 
-            wav_path = os.path.join(tmpdir, "musica.wav")
-            if not os.path.exists(wav_path):
-                raise RuntimeError("Falha ao converter o áudio para WAV.")
+        cursor_time = t1
 
-            resultado = extrair_partitura_do_audio(wav_path, transposicao, duracao_max)
-            return {"titulo": titulo_video, **resultado}
-    except Exception as e:
-        raise HTTPException(
-            status_code=500,
-            detail=f"YouTube bloqueou a requisição no servidor ({str(e)}). Envie o arquivo MP3/WAV ou grave pelo microfone.",
-        )
+    # Fecha o último compasso (4/4) com pausas para alinhar a barra final
+    dur_beats = {"w": 4.0, "h": 2.0, "q": 1.0, "8": 0.5, "16": 0.25}
+    total_beats = sum(dur_beats.get(ev["duration"], 1.0) * (1.5 if ev["dotted"] else 1.0) for ev in eventos)
+    rem_in_bar = (4.0 - (total_beats % 4.0)) % 4.0
+    if rem_in_bar >= 0.24:
+        for dur, dot in quantize_beats_to_tokens(rem_in_bar):
+            eventos.append(
+                {
+                    "midi": 71,
+                    "step": "B",
+                    "octave": 4,
+                    "duration": dur,
+                    "dotted": dot,
+                    "isRest": True,
+                }
+            )
+
+    return {"bpm": bpm, "eventos": eventos}
 
 
 @app.post("/api/transcrever-arquivo")
-async def transcrever_arquivo(arquivo: UploadFile = File(...), transposicao: int = Form(0), duracao_max: int = Form(60)):
+async def api_transcrever_arquivo(
+    arquivo: UploadFile = File(...),
+    transposicao: int = Form(0),
+):
+    tmp_dir = tempfile.mkdtemp(prefix="iza_audio_")
     try:
-        sufixo = os.path.splitext(arquivo.filename or "audio.wav")[1] or ".wav"
-        with tempfile.TemporaryDirectory() as tmpdir:
-            caminho_temp = os.path.join(tmpdir, f"upload{sufixo}")
-            conteudo = await arquivo.read()
-            with open(caminho_temp, "wb") as f:
-                f.write(conteudo)
+        ext = os.path.splitext(arquivo.filename or "audio.wav")[1] or ".wav"
+        in_path = os.path.join(tmp_dir, f"entrada{ext}")
+        with open(in_path, "wb") as f:
+            f.write(await arquivo.read())
 
-            resultado = extrair_partitura_do_audio(caminho_temp, transposicao, duracao_max)
-            titulo_limpo = os.path.splitext(arquivo.filename or "Transcrição")[0]
-            return {"titulo": titulo_limpo, **resultado}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Erro ao analisar áudio: {str(e)}")
+        resultado = transcrever_audio_completo(in_path, transposicao=transposicao)
+        titulo_limpo = os.path.splitext(arquivo.filename or "Transcrição")[0]
+        return {
+            "titulo": titulo_limpo,
+            "bpm": resultado["bpm"],
+            "eventos": resultado["eventos"],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Erro ao transcrever áudio: {exc}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-# ==========================================================
-# 3. FRONTEND DA APLICAÇÃO IZA
-# ==========================================================
-os.makedirs("static", exist_ok=True)
+@app.post("/api/transcrever-youtube")
+async def api_transcrever_youtube(
+    url: str = Form(...),
+    transposicao: int = Form(0),
+):
+    if not re.match(r"^https?://", url.strip()):
+        raise HTTPException(status_code=400, detail="URL inválida.")
+
+    tmp_dir = tempfile.mkdtemp(prefix="iza_yt_")
+    try:
+        out_tmpl = os.path.join(tmp_dir, "yt_audio.%(ext)s")
+        ydl_opts = {
+            "format": "bestaudio/best",
+            "outtmpl": out_tmpl,
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+        }
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(url.strip(), download=True)
+            titulo = info.get("title") or "Transcrição YouTube"
+
+        arquivos = [os.path.join(tmp_dir, f) for f in os.listdir(tmp_dir)]
+        if not arquivos:
+            raise ValueError("Não foi possível baixar o áudio do YouTube.")
+
+        resultado = transcrever_audio_completo(arquivos[0], transposicao=transposicao)
+        return {
+            "titulo": titulo,
+            "bpm": resultado["bpm"],
+            "eventos": resultado["eventos"],
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Falha no YouTube: {exc}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 @app.get("/")
-def index():
+def root_page():
     return FileResponse("static/index.html")
