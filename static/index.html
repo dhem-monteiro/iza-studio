@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Iza — Estúdio Orquestral | Maiza Dos Santos Leão</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='16' fill='%231B263B' stroke='%23E0A928' stroke-width='3'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='25' fill='%23E0A928'%3EIza%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -43,14 +44,14 @@
     .inst-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; }
     .inst-sub { font-size: 11px; color: var(--ink-muted); margin-top: 3px; display: flex; justify-content: space-between; }
     .mini-btns button { padding: 2px 6px; font-size: 11px; border-radius: 5px; }
-    main { flex: 1; padding: 24px; display: flex; flex-direction: column; align-items: center; }
+    main { flex: 1; padding: 24px; display: flex; flex-direction: column; align-items: center; overflow-x: auto; }
     .sheet-paper { width: 100%; max-width: 980px; background: #FFFFFF; color: #1B263B; border: 1px solid #DFD7C8; border-radius: 6px; box-shadow: 0 12px 35px rgba(27, 38, 59, 0.08); padding: 36px 40px; }
     .sheet-header { text-align: center; margin-bottom: 24px; border-bottom: 1px solid #EAE3D5; padding-bottom: 16px; }
     .sheet-title-input { font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700; text-align: center; border: none; background: transparent; color: #1B263B; width: 100%; }
     .sheet-meta { display: flex; justify-content: space-between; font-size: 13px; color: #5C677D; margin-top: 8px; }
-    .staff-block { margin-bottom: 26px; }
+    .staff-block { margin-bottom: 26px; overflow-x: auto; }
     .staff-label { font-weight: 700; font-size: 13px; color: #1B263B; margin-bottom: 4px; display: flex; justify-content: space-between; }
-    svg.score-svg { width: 100%; height: 155px; display: block; cursor: crosshair; user-select: none; }
+    svg.score-svg { width: 100%; min-width: 880px; height: 155px; display: block; cursor: crosshair; user-select: none; }
     .piano-dock { background: var(--surface); border-top: 1px solid var(--border); padding: 10px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
     .piano-keys { display: flex; position: relative; height: 92px; user-select: none; }
     .key-white { width: 38px; height: 92px; background: #FFF; border: 1px solid #CBD5E1; border-radius: 0 0 6px 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 11px; color: #475569; cursor: pointer; }
@@ -362,6 +363,13 @@ function renderScore() {
         head.onclick = (e) => { e.stopPropagation(); state.selectedInst = instIdx; state.selectedNoteIdx = nIdx; playTone(n.midi, 0.35, inst.transpose); renderAll(); };
         svg.appendChild(head);
 
+        if (n.dotted) {
+          const dot = document.createElementNS(svgNS, "circle");
+          dot.setAttribute("cx", x + 10); dot.setAttribute("cy", y); dot.setAttribute("r", 2.2);
+          dot.setAttribute("fill", isSel ? "#B8860B" : "#1B263B");
+          svg.appendChild(dot);
+        }
+
         if (n.duration !== "w") {
           const stem = document.createElementNS(svgNS, "line");
           const stemUp = y >= 68;
@@ -378,7 +386,7 @@ function renderScore() {
         svg.appendChild(lyr);
       }
 
-      beatCount += durBeats[n.duration] || 1;
+      beatCount += (durBeats[n.duration] || 1) * (n.dotted ? 1.5 : 1);
       if (beatCount >= 4) {
         beatCount = 0;
         const bar = document.createElementNS(svgNS, "line");
@@ -464,12 +472,17 @@ function togglePlay() {
   stopPlay();
   const durFactor = { w: 4, h: 2, q: 1, "8": 0.5, "16": 0.25 }, beatSec = 60 / state.bpm;
   const anySolo = state.instruments.some(i => i.solo);
-  state.instruments.forEach(inst => {
+  state.instruments.forEach((inst, instIdx) => {
     if (inst.muted || (anySolo && !inst.solo)) return;
     let tOff = 0;
-    inst.notes.forEach(n => {
+    inst.notes.forEach((n, nIdx) => {
       const sec = (durFactor[n.duration] || 1) * beatSec * (n.dotted ? 1.5 : 1);
-      if (!n.isRest) playTimers.push(setTimeout(() => playTone(n.midi, sec * 0.92, inst.transpose), tOff * 1000));
+      if (!n.isRest) {
+        playTimers.push(setTimeout(() => {
+          state.selectedInst = instIdx; state.selectedNoteIdx = nIdx; renderScore();
+          playTone(n.midi, sec * 0.92, inst.transpose);
+        }, tOff * 1000));
+      }
       tOff += sec;
     });
   });
