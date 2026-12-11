@@ -135,10 +135,14 @@
   </div>
 
   <div class="group">
-    <span style="font-size:12px;font-weight:700;">Compassos:</span>
+    <span style="font-size:12px;font-weight:700;">Forma &amp; Compassos:</span>
     <button class="gold" onclick="adicionarCompassos(1)">+1</button>
     <button class="gold" onclick="adicionarCompassos(4)">+4</button>
     <button id="btnPickup" onclick="togglePickup()" title="Define o 1º compasso como anacruse">🎵 Anacruse</button>
+    <button onclick="toggleMeasureMark('repeatStart')" title="Início de Ritornelo (|:) no compasso selecionado">|: Início</button>
+    <button onclick="toggleMeasureMark('repeatEnd')" title="Fim de Ritornelo (:|) no compasso selecionado">:| Fim</button>
+    <button onclick="cycleMeasureEnding()" title="Casa de 1ª ou 2ª vez no compasso selecionado">1./2. Casa</button>
+    <button onclick="toggleMeasureMark('doubleBar')" title="Barra dupla de seção (||) no fim do compasso selecionado">|| Seção</button>
     <button onclick="inserirMudancaCompasso()" title="Altera a fórmula de compasso a partir do compasso selecionado">⏱️ Mudar Compasso</button>
     <button onclick="completarCompassosComPausas()" title="Preenche com pausas os ticks faltantes nos compassos incompletos">🪄 Completar Pausas</button>
     <button class="gold" onclick="analisarHarmonia()" title="Identifica os acordes simultâneos da grade e escreve as cifras">🪄 Cifrar Harmonia</button>
@@ -154,12 +158,14 @@
       <option value="4">Mi Maior / Dó♯ m (4♯)</option>
       <option value="5">Si Maior / Sol♯ m (5♯)</option>
       <option value="6">Fá♯ Maior / Ré♯ m (6♯)</option>
+      <option value="7">Dó♯ Maior / Lá♯ m (7♯)</option>
       <option value="-1">Fá Maior / Ré m (1♭)</option>
       <option value="-2">Si♭ Maior / Sol m (2♭)</option>
       <option value="-3">Mi♭ Maior / Dó m (3♭)</option>
       <option value="-4">Lá♭ Maior / Fá m (4♭)</option>
       <option value="-5">Ré♭ Maior / Si♭ m (5♭)</option>
       <option value="-6">Sol♭ Maior / Mi♭ m (6♭)</option>
+      <option value="-7">Dó♭ Maior / Lá♭ m (7♭)</option>
     </select>
     <span style="font-size:12px;font-weight:700;">Compasso:</span>
     <select id="timeSigSelect" onchange="alterarCompasso(this.value)">
@@ -193,14 +199,16 @@
     <input type="number" id="bpmInput" value="104" min="40" max="220" style="width:60px;" onchange="state.bpm = +this.value; renderScore();" />
     <button onclick="moverTomSelecionado(1)">↑</button>
     <button onclick="moverTomSelecionado(-1)">↓</button>
+    <button onclick="alternarEnarmoniaSelecionada()" title="Alterna grafia enarmônica (ex: F♯ ↔ G♭ - Atalho E)">♯/♭ Enarmonia</button>
     <button onclick="editarArticulacaoSelecionada()">•&gt; Artic.</button>
+    <button onclick="toggleFermataSelecionada()" title="Adiciona ou remove Fermata (𝄐) na nota/pausa selecionada">𝄐 Fermata</button>
     <button onclick="toggleLigaduraSelecionada()" title="Ligadura de prolongamento real no áudio">⌒ Ligad.</button>
     <button onclick="editarDinamicaSelecionada()">𝆑 Dinâm.</button>
     <button onclick="editarCifraSelecionada()">🎸 Cifra</button>
     <button onclick="editarLetraSelecionada()">🎤 Letra</button>
     <button onclick="removerUltimaNota()">⌫</button>
   </div>
-  <span class="status-pill" id="dbStatus">● Polifonia &amp; 960 TPQ ativos</span>
+  <span class="status-pill" id="dbStatus">● Fase 3: Enarmonia, Claves de Dó &amp; Ritornelos</span>
 </div>
 
 <div class="workspace">
@@ -220,8 +228,10 @@
         <option value="Trompete (Si♭)|treble|2|brass">Trompete (Si♭)</option>
         <option value="Trompa (Fá)|treble|7|brass">Trompa (Fá)</option>
         <option value="Trombone|bass|0|brass">Trombone (Clave de Fá)</option>
-        <option value="Violino I|treble|0|strings">Violino I</option>
-        <option value="Violoncelo|bass|0|strings">Violoncelo</option>
+        <option value="Violino I|treble|0|strings">Violino I (Clave de Sol)</option>
+        <option value="Viola|alto|0|strings">Viola (Clave de Dó — Alto)</option>
+        <option value="Violoncelo|bass|0|strings">Violoncelo (Clave de Fá)</option>
+        <option value="Fagote|tenor|0|woodwind">Fagote (Clave de Dó — Tenor)</option>
       </select>
       <button class="primary" onclick="adicionarInstrumento()">+ Adicionar à Grade</button>
     </div>
@@ -250,7 +260,7 @@
       <option value="4" selected>C4 – B5 (Central)</option>
       <option value="5">C5 – B6</option>
     </select>
-    <span style="color:var(--ink-muted);">Atalhos: <strong>1–7</strong> figura • <strong>M</strong> ou <strong>Shift+Clique</strong> acorde • <strong>V</strong> alternar Voz 1/2 • <strong>T</strong> tercina • <strong>R</strong> pausa</span>
+    <span style="color:var(--ink-muted);">Atalhos: <strong>1–7</strong> figura • <strong>E</strong> enarmonia • <strong>M</strong> ou <strong>Shift+Clique</strong> acorde • <strong>V</strong> Voz 1/2 • <strong>T</strong> tercina • <strong>R</strong> pausa</span>
   </div>
   <div class="piano-keys" id="pianoKeys"></div>
 </div>
@@ -309,17 +319,37 @@ const SHARP_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
 const FLAT_NAMES  = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const DIATONIC_MAP = { C:0, D:1, E:2, F:3, G:4, A:5, B:6 };
 const REV_DIATONIC = ["C","D","E","F","G","A","B"];
+const STEP_BASE_SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-const SHARP_ORDER = ["F","C","G","D","A","E"];
-const FLAT_ORDER  = ["B","E","A","D","G","C"];
-const KEY_POS_TREBLE_SHARP = [38, 35, 39, 36, 33, 37];
-const KEY_POS_TREBLE_FLAT  = [34, 37, 33, 36, 32, 35];
-const KEY_POS_BASS_SHARP   = [24, 21, 25, 22, 19, 23];
-const KEY_POS_BASS_FLAT    = [20, 23, 19, 22, 18, 21];
+// Armaduras até 7 sustenidos (Dó# Maior) e 7 bemóis (Dób Maior)
+const SHARP_ORDER = ["F","C","G","D","A","E","B"];
+const FLAT_ORDER  = ["B","E","A","D","G","C","F"];
+const KEY_POS_TREBLE_SHARP = [38, 35, 39, 36, 33, 37, 34];
+const KEY_POS_TREBLE_FLAT  = [34, 37, 33, 36, 32, 35, 31];
+const KEY_POS_BASS_SHARP   = [24, 21, 25, 22, 19, 23, 20];
+const KEY_POS_BASS_FLAT    = [20, 23, 19, 22, 18, 21, 17];
+const KEY_POS_ALTO_SHARP   = [31, 28, 32, 29, 26, 30, 27];
+const KEY_POS_ALTO_FLAT    = [27, 30, 26, 29, 25, 28, 24];
+const KEY_POS_TENOR_SHARP  = [26, 30, 27, 31, 28, 25, 29];
+const KEY_POS_TENOR_FLAT   = [29, 25, 28, 24, 27, 23, 26];
 
 let savedScoresCache = [];
 let undoStack = [];
 let redoStack = [];
+
+function getTopLineDiatonic(clef) {
+  if (clef === "bass") return 26;   // Lá3
+  if (clef === "alto") return 32;   // Sol4 (Dó4 na 3ª linha = 28)
+  if (clef === "tenor") return 30;  // Mi4 (Dó4 na 4ª linha = 28)
+  return 38;                        // Fá5 (Sol4 na 2ª linha = 32)
+}
+
+function getKeySigPosList(clef, isSharp) {
+  if (clef === "bass") return isSharp ? KEY_POS_BASS_SHARP : KEY_POS_BASS_FLAT;
+  if (clef === "alto") return isSharp ? KEY_POS_ALTO_SHARP : KEY_POS_ALTO_FLAT;
+  if (clef === "tenor") return isSharp ? KEY_POS_TENOR_SHARP : KEY_POS_TENOR_FLAT;
+  return isSharp ? KEY_POS_TREBLE_SHARP : KEY_POS_TREBLE_FLAT;
+}
 
 function calcEventTicks(n) {
   const base = BASE_TICKS[n.duration] || TPQ;
@@ -360,7 +390,7 @@ function criarEventoVazio(duration, dots = 0, voice = 1) {
   const ev = {
     midi: 71, step: "B", octave: 4, duration, dots, dotted: dots > 0,
     tuplet: null, voice, pitches: [{ midi: 71, step: "B", octave: 4, alter: 0, tie: false }],
-    isRest: true, chord: "", lyric: "", dynamic: "", artic: "", tie: false
+    isRest: true, chord: "", lyric: "", dynamic: "", artic: "", fermata: false, tie: false
   };
   ev.ticks = calcEventTicks(ev);
   return ev;
@@ -423,6 +453,7 @@ function migrarEvento(n) {
     lyric: n.lyric || "",
     dynamic: n.dynamic || "",
     artic: n.artic || "",
+    fermata: Boolean(n.fermata),
     tie: Boolean(n.tie)
   };
   if (!migrated.isRest) syncEventRootFromPitches(migrated);
@@ -435,6 +466,7 @@ function migrarPartitura(dados) {
   if (!dados.timeSig) dados.timeSig = "4/4";
   if (dados.pickup === undefined) dados.pickup = false;
   if (!dados.measureTimeSigs) dados.measureTimeSigs = {};
+  if (!dados.measureMarks) dados.measureMarks = {};
   if (dados.activeDots === undefined) dados.activeDots = 0;
   if (dados.activeTuplet === undefined) dados.activeTuplet = null;
   if (dados.activeVoice === undefined) dados.activeVoice = 1;
@@ -449,7 +481,7 @@ function migrarPartitura(dados) {
 
 let state = migrarPartitura({
   dbId: null, titulo: "Serenata para Maiza", compositor: "Maiza Dos Santos Leão",
-  bpm: 104, keySig: 0, timeSig: "4/4", pickup: false, measureTimeSigs: {},
+  bpm: 104, keySig: 0, timeSig: "4/4", pickup: false, measureTimeSigs: {}, measureMarks: {},
   metronome: false, loopMode: false, transposedView: true,
   insertAfterSelected: false, selectedInst: 0, selectedNoteIdx: null,
   currentDur: "q", activeDots: 0, activeTuplet: null, activeVoice: 1, chordMode: false,
@@ -510,14 +542,14 @@ let state = migrarPartitura({
   ]
 });
 
-// Pilha de Histórico Undo / Redo
 function captureSnapshot() {
   return JSON.stringify({
     instruments: state.instruments,
     timeSig: state.timeSig,
     keySig: state.keySig,
     pickup: state.pickup,
-    measureTimeSigs: state.measureTimeSigs
+    measureTimeSigs: state.measureTimeSigs,
+    measureMarks: state.measureMarks
   });
 }
 
@@ -542,6 +574,7 @@ function restoreSnapshot(snapStr) {
   state.keySig = snap.keySig;
   state.pickup = snap.pickup;
   state.measureTimeSigs = snap.measureTimeSigs || {};
+  state.measureMarks = snap.measureMarks || {};
   state.selectedNoteIdx = null;
   migrarPartitura(state);
   buildPiano();
@@ -581,9 +614,9 @@ function getEffectiveKeySig(inst) {
   if (!state.transposedView || inst.transpose === 0) return state.keySig || 0;
   const fifthsShift = { 0:0, 2:2, 7:1, 9:3, 14:2, 21:3 };
   let ks = (state.keySig || 0) + (fifthsShift[inst.transpose] || 0);
-  if (ks > 6) ks -= 12;
-  if (ks < -6) ks += 12;
-  return Math.max(-6, Math.min(6, ks));
+  if (ks > 7) ks -= 12;
+  if (ks < -7) ks += 12;
+  return Math.max(-7, Math.min(7, ks));
 }
 
 function midiToNote(midi, useFlats = false) {
@@ -592,6 +625,104 @@ function midiToNote(midi, useFlats = false) {
   return { midi, step: names[midi % 12], octave: Math.floor(midi / 12) - 1 };
 }
 function getDiatonicIndex(step, octave) { return octave * 7 + DIATONIC_MAP[step[0]]; }
+
+// Calcula o objeto { step, octave, alter } respeitando preferência enarmônica explícita ou armadura
+function resolvePitchSpelling(p, transposeSemitones, transposedView, useFlats) {
+  if (transposedView && p.step && p.octave !== undefined) {
+    const baseLetter = p.step[0];
+    const alter = p.alter !== undefined ? p.alter : (p.step.includes("#") ? 1 : (p.step.includes("b") ? -1 : 0));
+    const calcMidi = (p.octave + 1) * 12 + (STEP_BASE_SEMI[baseLetter] || 0) + alter;
+    if (calcMidi === p.midi) {
+      return {
+        step: baseLetter + (alter === 1 ? "#" : (alter === -1 ? "b" : "")),
+        letter: baseLetter,
+        octave: p.octave,
+        alter
+      };
+    }
+  }
+  const targetMidi = transposedView ? p.midi : (p.midi - transposeSemitones);
+  const auto = midiToNote(targetMidi, useFlats);
+  const alter = auto.step.includes("#") ? 1 : (auto.step.includes("b") ? -1 : 0);
+  return { step: auto.step, letter: auto.step[0], octave: auto.octave, alter };
+}
+
+function alternarEnarmoniaSelecionada() {
+  const inst = state.instruments[state.selectedInst];
+  if (!inst || state.selectedNoteIdx === null || !inst.notes[state.selectedNoteIdx]) return;
+  const n = inst.notes[state.selectedNoteIdx];
+  if (n.isRest || !n.pitches || !n.pitches.length) return;
+
+  pushHistory();
+  const topP = n.pitches[n.pitches.length - 1];
+  const curLetter = topP.step[0];
+  const curAlter = topP.alter !== undefined ? topP.alter : (topP.step.includes("#") ? 1 : (topP.step.includes("b") ? -1 : 0));
+  const curIdx = DIATONIC_MAP[curLetter];
+
+  // Tenta mover 1 grau diatônico acima (ex: C# -> Db, E -> Fb, B -> Cb) ou abaixo (ex: Db -> C#, F -> E#, C -> B#)
+  const candidates = [];
+  [-1, 1].forEach(dir => {
+    let nextOct = topP.octave;
+    let nextDi = curIdx + dir;
+    if (nextDi > 6) { nextDi = 0; nextOct += 1; }
+    if (nextDi < 0) { nextDi = 6; nextOct -= 1; }
+    const nextLetter = REV_DIATONIC[nextDi];
+    const naturalMidi = (nextOct + 1) * 12 + STEP_BASE_SEMI[nextLetter];
+    const reqAlter = topP.midi - naturalMidi;
+    if (reqAlter >= -1 && reqAlter <= 1) {
+      candidates.push({ letter: nextLetter, octave: nextOct, alter: reqAlter });
+    }
+  });
+
+  if (!candidates.length) {
+    document.getElementById("dbStatus").textContent = "Esta altura não possui enarmônico simples (♯/♭/♮)";
+    return;
+  }
+
+  const chosen = candidates.find(c => c.alter !== curAlter) || candidates[0];
+  topP.step = chosen.letter + (chosen.alter === 1 ? "#" : (chosen.alter === -1 ? "b" : ""));
+  topP.octave = chosen.octave;
+  topP.alter = chosen.alter;
+  syncEventRootFromPitches(n);
+  document.getElementById("dbStatus").textContent = `✓ Grafia enarmônica alterada para ${topP.step}${topP.octave}`;
+  renderScore();
+}
+
+function getSelectedMeasureIndex() {
+  const inst = state.instruments[state.selectedInst];
+  if (!inst) return 0;
+  const measures = buildMeasuresAllVoices(inst.notes);
+  if (state.selectedNoteIdx !== null) {
+    const found = measures.findIndex(m => m.v1.items.some(it => it.nIdx === state.selectedNoteIdx) || m.v2.items.some(it => it.nIdx === state.selectedNoteIdx));
+    if (found >= 0) return found;
+  }
+  return Math.max(0, measures.length - 1);
+}
+
+function toggleMeasureMark(prop) {
+  const mIdx = getSelectedMeasureIndex();
+  pushHistory();
+  if (!state.measureMarks) state.measureMarks = {};
+  if (!state.measureMarks[mIdx]) state.measureMarks[mIdx] = {};
+  state.measureMarks[mIdx][prop] = !state.measureMarks[mIdx][prop];
+  const labels = { repeatStart: "Início de Ritornelo (|:)", repeatEnd: "Fim de Ritornelo (:|)", doubleBar: "Barra Dupla de Seção (||)" };
+  document.getElementById("dbStatus").textContent = `✓ ${labels[prop]} ${state.measureMarks[mIdx][prop] ? "ativado" : "removido"} no compasso ${mIdx + 1}`;
+  renderScore();
+}
+
+function cycleMeasureEnding() {
+  const mIdx = getSelectedMeasureIndex();
+  pushHistory();
+  if (!state.measureMarks) state.measureMarks = {};
+  if (!state.measureMarks[mIdx]) state.measureMarks[mIdx] = {};
+  const cur = state.measureMarks[mIdx].ending || 0;
+  const nxt = (cur + 1) % 3;
+  state.measureMarks[mIdx].ending = nxt;
+  document.getElementById("dbStatus").textContent = nxt > 0
+    ? `✓ Casa de ${nxt}ª vez marcada no compasso ${mIdx + 1}`
+    : `✓ Casa de repetição removida do compasso ${mIdx + 1}`;
+  renderScore();
+}
 
 function getTimeSigForMeasure(measureIndexZeroBased) {
   let activeTs = state.timeSig || "4/4";
@@ -628,14 +759,7 @@ function togglePickup() {
 }
 
 function inserirMudancaCompasso() {
-  const inst = state.instruments[state.selectedInst];
-  if (!inst) return;
-  const measures = buildMeasuresAllVoices(inst.notes);
-  let targetM = 0;
-  if (state.selectedNoteIdx !== null) {
-    const found = measures.findIndex(m => m.v1.items.some(it => it.nIdx === state.selectedNoteIdx) || m.v2.items.some(it => it.nIdx === state.selectedNoteIdx));
-    if (found >= 0) targetM = found;
-  }
+  const targetM = getSelectedMeasureIndex();
   const atual = getTimeSigForMeasure(targetM);
   const novo = prompt(`Nova fórmula de compasso a partir do compasso ${targetM + 1} (ex: 3/4, 4/4, 6/8, 5/4, 7/8):`, atual);
   if (!novo || !/^\d+\/\d+$/.test(novo.trim())) return;
@@ -652,7 +776,7 @@ function detectFamily(inst) {
   if (n.includes("sax") || n.includes("clarinete")) return "reed";
   if (n.includes("tromp") || n.includes("trombone")) return "brass";
   if (n.includes("viol")) return "strings";
-  if (n.includes("flauta")) return "woodwind";
+  if (n.includes("flauta") || n.includes("fagote")) return "woodwind";
   return "piano";
 }
 
@@ -821,6 +945,13 @@ function analisarHarmonia() {
   renderScore();
 }
 
+function getClefLabel(clef) {
+  if (clef === "bass") return "Fá";
+  if (clef === "alto") return "Dó (Alto)";
+  if (clef === "tenor") return "Dó (Tenor)";
+  return "Sol";
+}
+
 function renderSidebar() {
   const list = document.getElementById("instList");
   const filter = document.getElementById("viewFilter");
@@ -847,13 +978,12 @@ function renderSidebar() {
           ${state.instruments.length > 1 ? `<button onclick="event.stopPropagation(); removerInst(${idx})">✕</button>` : ''}
         </div>
       </div>
-      <div class="inst-sub"><span>Clave: ${inst.clef === 'treble' ? 'Sol' : 'Fá'}${hasV2 ? ' • 2 Vozes' : ''}</span><span>Transp.: ${inst.transpose > 0 ? '+' + inst.transpose + ' st' : 'Dó'}</span></div>`;
+      <div class="inst-sub"><span>Clave: ${getClefLabel(inst.clef)}${hasV2 ? ' • 2 Vozes' : ''}</span><span>Transp.: ${inst.transpose > 0 ? '+' + inst.transpose + ' st' : 'Dó'}</span></div>`;
     list.appendChild(card);
   });
   filter.value = cur;
 }
 
-// Particiona uma voz específica mantendo os índices originais de inst.notes
 function buildSingleVoiceMeasures(notesWithGlobalIdx) {
   const measures = [];
   let mIdx = 0;
@@ -936,6 +1066,28 @@ function computeMeasureSlotPositions(mObj, innerStartX, baseUsableSpan) {
   return { xByTick, requiredSpan };
 }
 
+function drawClefGlyph(svg, svgNS, clef, topY, stepPx) {
+  const cTxt = document.createElementNS(svgNS, "text");
+  if (clef === "bass") {
+    cTxt.setAttribute("x", 18); cTxt.setAttribute("y", 84);
+    cTxt.setAttribute("font-size", "36");
+    cTxt.textContent = "𝄢";
+  } else if (clef === "alto") {
+    cTxt.setAttribute("x", 17); cTxt.setAttribute("y", topY + 34);
+    cTxt.setAttribute("font-size", "40");
+    cTxt.textContent = "𝄡";
+  } else if (clef === "tenor") {
+    cTxt.setAttribute("x", 17); cTxt.setAttribute("y", topY + 24);
+    cTxt.setAttribute("font-size", "40");
+    cTxt.textContent = "𝄡";
+  } else {
+    cTxt.setAttribute("x", 18); cTxt.setAttribute("y", 90);
+    cTxt.setAttribute("font-size", "44");
+    cTxt.textContent = "𝄞";
+  }
+  svg.appendChild(cTxt);
+}
+
 function renderScore() {
   document.getElementById("metaBpm").textContent = state.bpm;
   document.getElementById("bpmInput").value = state.bpm;
@@ -965,7 +1117,7 @@ function renderScore() {
     const effKeySig = getEffectiveKeySig(inst);
     const useFlats = effKeySig < 0;
     const sigCount = Math.abs(effKeySig);
-    const sigOffsetPx = sigCount * 11;
+    const sigOffsetPx = sigCount * 10.5;
     const activeSigLetters = effKeySig > 0 ? SHARP_ORDER.slice(0, sigCount) : FLAT_ORDER.slice(0, sigCount);
     const allMeasures = buildMeasuresAllVoices(inst.notes);
 
@@ -974,15 +1126,14 @@ function renderScore() {
     block.innerHTML = `<div class="staff-label"><span>${inst.name}</span><span style="font-weight:400;color:#5C677D;font-size:12px;">${officialMeasureCount} compassos • ${state.transposedView && inst.transpose !== 0 ? 'Transposto (+' + inst.transpose + ' st)' : 'Tom Real'} • Armadura: ${effKeySig === 0 ? 'Natural' : (effKeySig > 0 ? effKeySig + '♯' : Math.abs(effKeySig) + '♭')}</span></div>`;
 
     const svgNS = "http://www.w3.org/2000/svg";
-    const topY = 54, stepPx = 5;
-    const topLineDiatonic = inst.clef === "treble" ? 38 : 26;
+    const topY = 56, stepPx = 5;
+    const topLineDiatonic = getTopLineDiatonic(inst.clef);
 
     for (let lineIdx = 0; lineIdx < allMeasures.length; lineIdx += measuresPerLine) {
       const lineMeasures = allMeasures.slice(lineIdx, lineIdx + measuresPerLine);
       const isFirstLine = lineIdx === 0;
       const baseStartX = (isFirstLine ? 102 : 66) + (isFirstLine ? sigOffsetPx : sigCount * 10);
 
-      // Pré-calcula largura exata de cada compasso considerando alinhamento de Voz 1 + Voz 2
       const measureLayouts = lineMeasures.map((mObj, idx) => {
         const globalM = lineIdx + idx;
         const hasMidChange = globalM > 0 && state.measureTimeSigs && state.measureTimeSigs[globalM];
@@ -998,8 +1149,8 @@ function renderScore() {
 
       const svg = document.createElementNS(svgNS, "svg");
       svg.setAttribute("class", "score-svg");
-      svg.setAttribute("height", "184");
-      svg.setAttribute("viewBox", `0 0 ${width} 184`);
+      svg.setAttribute("height", "188");
+      svg.setAttribute("viewBox", `0 0 ${width} 188`);
 
       for (let l = 0; l < 5; l++) {
         const line = document.createElementNS(svgNS, "line");
@@ -1009,19 +1160,13 @@ function renderScore() {
         svg.appendChild(line);
       }
 
-      const clef = document.createElementNS(svgNS, "text");
-      clef.setAttribute("x", 18); clef.setAttribute("y", inst.clef === "treble" ? 90 : 84);
-      clef.setAttribute("font-size", inst.clef === "treble" ? "44" : "36");
-      clef.textContent = inst.clef === "treble" ? "𝄞" : "𝄢";
-      svg.appendChild(clef);
+      drawClefGlyph(svg, svgNS, inst.clef, topY, stepPx);
 
-      const posList = inst.clef === "treble"
-        ? (effKeySig >= 0 ? KEY_POS_TREBLE_SHARP : KEY_POS_TREBLE_FLAT)
-        : (effKeySig >= 0 ? KEY_POS_BASS_SHARP : KEY_POS_BASS_FLAT);
+      const posList = getKeySigPosList(inst.clef, effKeySig >= 0);
       for (let k = 0; k < sigCount; k++) {
         const acc = document.createElementNS(svgNS, "text");
         const ky = topY + (topLineDiatonic - posList[k]) * stepPx;
-        acc.setAttribute("x", 48 + k * 10); acc.setAttribute("y", ky + 4); acc.setAttribute("font-size", "15");
+        acc.setAttribute("x", 48 + k * 9.5); acc.setAttribute("y", ky + 4); acc.setAttribute("font-size", "15");
         acc.textContent = effKeySig > 0 ? "♯" : "♭";
         svg.appendChild(acc);
       }
@@ -1043,6 +1188,14 @@ function renderScore() {
         const displayMNumber = state.pickup ? globalM : globalM + 1;
         const isLastMeasureOfPiece = globalM === allMeasures.length - 1;
         const hasBothVoices = mObj.v1.items.length > 0 && mObj.v2.items.length > 0;
+        const marks = (state.measureMarks && state.measureMarks[globalM]) || {};
+
+        // Estado de acidentes ocorrentes por compasso (chave: "C4" -> -1, 0, +1)
+        const measureAccState = new Map();
+        const getKeyAlterForLetter = (letter) => {
+          if (!activeSigLetters.includes(letter)) return 0;
+          return effKeySig > 0 ? 1 : -1;
+        };
 
         const mNumTxt = document.createElementNS(svgNS, "text");
         mNumTxt.setAttribute("x", curX - 4); mNumTxt.setAttribute("y", 18);
@@ -1050,7 +1203,37 @@ function renderScore() {
         mNumTxt.textContent = (state.pickup && globalM === 0) ? "Anacruse" : displayMNumber;
         svg.appendChild(mNumTxt);
 
-        let innerStartX = curX + 20;
+        // Casa de 1ª ou 2ª vez (Volta bracket)
+        if (marks.ending === 1 || marks.ending === 2) {
+          const vPath = document.createElementNS(svgNS, "path");
+          const vx1 = curX + 2, vx2 = curX + mWidth - 8;
+          vPath.setAttribute("d", `M ${vx1} 36 L ${vx1} 23 L ${vx2} 23${marks.ending === 1 ? ` L ${vx2} 36` : ""}`);
+          vPath.setAttribute("fill", "none"); vPath.setAttribute("stroke", "#1B263B"); vPath.setAttribute("stroke-width", "1.2");
+          svg.appendChild(vPath);
+          const vTxt = document.createElementNS(svgNS, "text");
+          vTxt.setAttribute("x", vx1 + 5); vTxt.setAttribute("y", 34);
+          vTxt.setAttribute("font-size", "11"); vTxt.setAttribute("font-weight", "700");
+          vTxt.textContent = `${marks.ending}.`;
+          svg.appendChild(vTxt);
+        }
+
+        // Início de Ritornelo (|:)
+        if (marks.repeatStart) {
+          const rx = curX + 2;
+          const rThick = document.createElementNS(svgNS, "line");
+          rThick.setAttribute("x1", rx); rThick.setAttribute("x2", rx); rThick.setAttribute("y1", topY); rThick.setAttribute("y2", topY + 40);
+          rThick.setAttribute("stroke", "#1B263B"); rThick.setAttribute("stroke-width", "2.8");
+          const rThin = document.createElementNS(svgNS, "line");
+          rThin.setAttribute("x1", rx + 4); rThin.setAttribute("x2", rx + 4); rThin.setAttribute("y1", topY); rThin.setAttribute("y2", topY + 40);
+          rThin.setAttribute("stroke", "#1B263B"); rThin.setAttribute("stroke-width", "1.1");
+          const dot1 = document.createElementNS(svgNS, "circle");
+          dot1.setAttribute("cx", rx + 8.5); dot1.setAttribute("cy", topY + 15); dot1.setAttribute("r", 1.9); dot1.setAttribute("fill", "#1B263B");
+          const dot2 = document.createElementNS(svgNS, "circle");
+          dot2.setAttribute("cx", rx + 8.5); dot2.setAttribute("cy", topY + 25); dot2.setAttribute("r", 1.9); dot2.setAttribute("fill", "#1B263B");
+          svg.appendChild(rThick); svg.appendChild(rThin); svg.appendChild(dot1); svg.appendChild(dot2);
+        }
+
+        let innerStartX = curX + 20 + (marks.repeatStart ? 6 : 0);
         if (hasMidChange) {
           const [mTop, mBot] = mObj.timeSig.split("/");
           const mt1 = document.createElementNS(svgNS, "text");
@@ -1065,7 +1248,6 @@ function renderScore() {
           innerStartX += 24;
         }
 
-        // Renderiza cada voz presente no compasso (Voz 1 e Voz 2)
         [1, 2].forEach(voiceNum => {
           const vStream = voiceNum === 1 ? mObj.v1 : mObj.v2;
           if (!vStream.items.length) return;
@@ -1076,22 +1258,31 @@ function renderScore() {
               ? [{ midi: 71, step: "B", octave: 4, alter: 0, tie: false }]
               : (it.n.pitches && it.n.pitches.length ? it.n.pitches : [{ midi: it.n.midi, step: it.n.step, octave: it.n.octave, alter: 0, tie: it.n.tie }]);
 
-            // Ordena alturas do grave para o agudo
             const sortedPitches = [...rawPitches].sort((a, b) => a.midi - b.midi).map(p => {
-              const dispObj = midiToNote(state.transposedView ? p.midi : (p.midi - inst.transpose), useFlats);
-              const dIdx = getDiatonicIndex(dispObj.step, dispObj.octave);
+              const sp = resolvePitchSpelling(p, inst.transpose, state.transposedView, useFlats);
+              const dIdx = getDiatonicIndex(sp.letter, sp.octave);
               const y = topY + (topLineDiatonic - dIdx) * stepPx;
-              return { ...p, dispObj, dIdx, y, headDx: 0, accDx: 0 };
+
+              // Avalia necessidade de acidente explícito no compasso (Bohumil Med)
+              const degreeKey = `${sp.letter}${sp.octave}`;
+              const activeAlterInMeasure = measureAccState.has(degreeKey)
+                ? measureAccState.get(degreeKey)
+                : getKeyAlterForLetter(sp.letter);
+
+              let displayAccSymbol = "";
+              if (!it.n.isRest && sp.alter !== activeAlterInMeasure) {
+                displayAccSymbol = sp.alter === 1 ? "♯" : (sp.alter === -1 ? "♭" : "♮");
+                measureAccState.set(degreeKey, sp.alter);
+              }
+
+              return { ...p, sp, dIdx, y, headDx: 0, accDx: 0, displayAccSymbol };
             });
 
             const yLowest = sortedPitches[0].y;
             const yHighest = sortedPitches[sortedPitches.length - 1].y;
             const midY = (yLowest + yHighest) / 2;
+            const stemUp = hasBothVoices ? (voiceNum === 1) : (midY > 76);
 
-            // Regra de direção das hastes: oposta em 2 vozes; baseada na 3ª linha em 1 voz
-            const stemUp = hasBothVoices ? (voiceNum === 1) : (midY > 74);
-
-            // Deslocamento de 2ª diatônica (Bohumil Med)
             for (let pIdx = 1; pIdx < sortedPitches.length; pIdx++) {
               const prev = sortedPitches[pIdx - 1];
               const curr = sortedPitches[pIdx];
@@ -1100,15 +1291,10 @@ function renderScore() {
               }
             }
 
-            // Escalonamento horizontal de acidentes no mesmo acorde
             let accSlot = 0;
             for (let pIdx = sortedPitches.length - 1; pIdx >= 0; pIdx--) {
               const p = sortedPitches[pIdx];
-              const hasSharp = p.dispObj.step.includes("#");
-              const hasFlat = p.dispObj.step.includes("b");
-              const inKeySig = activeSigLetters.includes(p.dispObj.step[0]);
-              const needsAcc = (hasSharp && !(effKeySig > 0 && inKeySig)) || (hasFlat && !(effKeySig < 0 && inKeySig)) || (!hasSharp && !hasFlat && inKeySig);
-              if (needsAcc) {
+              if (p.displayAccSymbol) {
                 p.accDx = accSlot * 9;
                 accSlot++;
               }
@@ -1127,7 +1313,6 @@ function renderScore() {
             };
           });
 
-          // Agrupamento de barras de ligação (beaming) dentro da mesma voz
           const beamGroups = [];
           let bGrp = [];
           itemRenderList.forEach(item => {
@@ -1147,7 +1332,7 @@ function renderScore() {
             const extraLen = maxFlags >= 4 ? 34 : (maxFlags === 3 ? 30 : 26);
             const grpStemUp = hasBothVoices
               ? (voiceNum === 1)
-              : ((grp.reduce((s, g) => s + (g.yLowest + g.yHighest) / 2, 0) / grp.length) > 74);
+              : ((grp.reduce((s, g) => s + (g.yLowest + g.yHighest) / 2, 0) / grp.length) > 76);
 
             const tipY = grpStemUp
               ? Math.min(...grp.map(g => g.yHighest)) - extraLen
@@ -1161,7 +1346,6 @@ function renderScore() {
             });
           });
 
-          // Quiálteras da voz
           const tupletGroups = [];
           let tGrp = [];
           itemRenderList.forEach(item => {
@@ -1185,17 +1369,28 @@ function renderScore() {
 
             if (n.chord) {
               const ch = document.createElementNS(svgNS, "text");
-              ch.setAttribute("x", x - 6); ch.setAttribute("y", 33); ch.setAttribute("font-size", "12.5");
+              ch.setAttribute("x", x - 6); ch.setAttribute("y", 34); ch.setAttribute("font-size", "12.5");
               ch.setAttribute("font-weight", "700"); ch.setAttribute("fill", "#B8860B"); ch.textContent = n.chord;
               svg.appendChild(ch);
             }
 
             if (n.dynamic) {
               const dyn = document.createElementNS(svgNS, "text");
-              dyn.setAttribute("x", x - 6); dyn.setAttribute("y", 128); dyn.setAttribute("font-size", "12.5");
+              dyn.setAttribute("x", x - 6); dyn.setAttribute("y", 130); dyn.setAttribute("font-size", "12.5");
               dyn.setAttribute("font-style", "italic"); dyn.setAttribute("font-weight", "700"); dyn.setAttribute("fill", "#1B263B");
               dyn.textContent = n.dynamic;
               svg.appendChild(dyn);
+            }
+
+            // Fermata (𝄐) sobre a nota ou pausa
+            if (n.fermata) {
+              const fy = n.isRest ? (topY - 6) : Math.min(topY - 8, yHighest - 14);
+              const fArc = document.createElementNS(svgNS, "path");
+              fArc.setAttribute("d", `M ${x - 8} ${fy} A 8 7 0 0 1 ${x + 8} ${fy}`);
+              fArc.setAttribute("fill", "none"); fArc.setAttribute("stroke", "#1B263B"); fArc.setAttribute("stroke-width", "1.5");
+              const fDot = document.createElementNS(svgNS, "circle");
+              fDot.setAttribute("cx", x); fDot.setAttribute("cy", fy - 2); fDot.setAttribute("r", 1.7); fDot.setAttribute("fill", "#1B263B");
+              svg.appendChild(fArc); svg.appendChild(fDot);
             }
 
             if (n.isRest) {
@@ -1245,7 +1440,6 @@ function renderScore() {
                 svg.appendChild(rdot);
               }
             } else {
-              // Linhas suplementares cobrindo da nota mais aguda à mais grave do acorde
               for (let ly = topY - 10; ly >= yHighest; ly -= 10) {
                 const led = document.createElementNS(svgNS, "line");
                 led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 14); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
@@ -1257,7 +1451,6 @@ function renderScore() {
                 led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
               }
 
-              // Articulação no extremo oposto à haste
               if (n.artic === "staccato") {
                 const st = document.createElementNS(svgNS, "circle");
                 st.setAttribute("cx", x); st.setAttribute("cy", stemUp ? yLowest + 10 : yHighest - 10); st.setAttribute("r", 2);
@@ -1273,24 +1466,15 @@ function renderScore() {
                 tn.setAttribute("stroke", "#1B263B"); tn.setAttribute("stroke-width", "1.6"); svg.appendChild(tn);
               }
 
-              // Renderiza cada cabeça de nota do acorde
               sortedPitches.forEach((p, pIdx) => {
                 const hx = x + p.headDx;
                 const hy = p.y;
 
-                const hasSharp = p.dispObj.step.includes("#");
-                const hasFlat = p.dispObj.step.includes("b");
-                const inKeySig = activeSigLetters.includes(p.dispObj.step[0]);
-                if ((hasSharp && !(effKeySig > 0 && inKeySig)) || (hasFlat && !(effKeySig < 0 && inKeySig))) {
+                if (p.displayAccSymbol) {
                   const acc = document.createElementNS(svgNS, "text");
                   acc.setAttribute("x", x - 15 - p.accDx); acc.setAttribute("y", hy + 4); acc.setAttribute("font-size", "14");
-                  acc.textContent = hasSharp ? "♯" : "♭";
+                  acc.textContent = p.displayAccSymbol;
                   svg.appendChild(acc);
-                } else if (!hasSharp && !hasFlat && inKeySig) {
-                  const nat = document.createElementNS(svgNS, "text");
-                  nat.setAttribute("x", x - 14 - p.accDx); nat.setAttribute("y", hy + 4); nat.setAttribute("font-size", "14");
-                  nat.textContent = "♮";
-                  svg.appendChild(nat);
                 }
 
                 if (p.tie || (n.tie && pIdx === sortedPitches.length - 1)) {
@@ -1334,7 +1518,6 @@ function renderScore() {
                 }
               });
 
-              // Haste única conectando do extremo da base até stemTipY
               if (n.duration !== "w") {
                 const stem = document.createElementNS(svgNS, "line");
                 const sx = stemUp ? x + 5.5 : x - 5.5;
@@ -1361,12 +1544,11 @@ function renderScore() {
 
             if (n.lyric) {
               const lyr = document.createElementNS(svgNS, "text");
-              lyr.setAttribute("x", x - 8); lyr.setAttribute("y", 156); lyr.setAttribute("font-size", "12"); lyr.textContent = n.lyric;
+              lyr.setAttribute("x", x - 8); lyr.setAttribute("y", 160); lyr.setAttribute("font-size", "12"); lyr.textContent = n.lyric;
               svg.appendChild(lyr);
             }
           });
 
-          // Barras de ligação (beams)
           beamGroups.forEach(grp => {
             const first = grp[0], last = grp[grp.length - 1];
             const x1 = first.stemUp ? first.x + 5.5 : first.x - 5.5;
@@ -1404,7 +1586,6 @@ function renderScore() {
             }
           });
 
-          // Quiálteras
           tupletGroups.forEach(tGrp => {
             const first = tGrp[0], last = tGrp[tGrp.length - 1];
             const numTxt = String(first.n.tuplet.actual);
@@ -1439,17 +1620,31 @@ function renderScore() {
         });
 
         const barX = curX + mWidth - 6;
-        const bar = document.createElementNS(svgNS, "line");
-        bar.setAttribute("x1", barX); bar.setAttribute("x2", barX); bar.setAttribute("y1", topY); bar.setAttribute("y2", topY + 40);
-        bar.setAttribute("stroke", "#1B263B");
-        bar.setAttribute("stroke-width", isLastMeasureOfPiece ? "2.4" : "1.1");
-        svg.appendChild(bar);
+        if (marks.repeatEnd) {
+          const rThick = document.createElementNS(svgNS, "line");
+          rThick.setAttribute("x1", barX); rThick.setAttribute("x2", barX); rThick.setAttribute("y1", topY); rThick.setAttribute("y2", topY + 40);
+          rThick.setAttribute("stroke", "#1B263B"); rThick.setAttribute("stroke-width", "2.8");
+          const rThin = document.createElementNS(svgNS, "line");
+          rThin.setAttribute("x1", barX - 4); rThin.setAttribute("x2", barX - 4); rThin.setAttribute("y1", topY); rThin.setAttribute("y2", topY + 40);
+          rThin.setAttribute("stroke", "#1B263B"); rThin.setAttribute("stroke-width", "1.1");
+          const d1 = document.createElementNS(svgNS, "circle");
+          d1.setAttribute("cx", barX - 8.5); d1.setAttribute("cy", topY + 15); d1.setAttribute("r", 1.9); d1.setAttribute("fill", "#1B263B");
+          const d2 = document.createElementNS(svgNS, "circle");
+          d2.setAttribute("cx", barX - 8.5); d2.setAttribute("cy", topY + 25); d2.setAttribute("r", 1.9); d2.setAttribute("fill", "#1B263B");
+          svg.appendChild(rThick); svg.appendChild(rThin); svg.appendChild(d1); svg.appendChild(d2);
+        } else {
+          const bar = document.createElementNS(svgNS, "line");
+          bar.setAttribute("x1", barX); bar.setAttribute("x2", barX); bar.setAttribute("y1", topY); bar.setAttribute("y2", topY + 40);
+          bar.setAttribute("stroke", "#1B263B");
+          bar.setAttribute("stroke-width", isLastMeasureOfPiece ? "2.4" : "1.1");
+          svg.appendChild(bar);
 
-        if (isLastMeasureOfPiece) {
-          const bar2 = document.createElementNS(svgNS, "line");
-          bar2.setAttribute("x1", barX - 4); bar2.setAttribute("x2", barX - 4); bar2.setAttribute("y1", topY); bar2.setAttribute("y2", topY + 40);
-          bar2.setAttribute("stroke", "#1B263B"); bar2.setAttribute("stroke-width", "1.1");
-          svg.appendChild(bar2);
+          if (isLastMeasureOfPiece || marks.doubleBar) {
+            const bar2 = document.createElementNS(svgNS, "line");
+            bar2.setAttribute("x1", barX - 4); bar2.setAttribute("x2", barX - 4); bar2.setAttribute("y1", topY); bar2.setAttribute("y2", topY + 40);
+            bar2.setAttribute("stroke", "#1B263B"); bar2.setAttribute("stroke-width", "1.1");
+            svg.appendChild(bar2);
+          }
         }
 
         curX += mWidth;
@@ -1457,11 +1652,11 @@ function renderScore() {
 
       svg.onclick = (e) => {
         const rect = svg.getBoundingClientRect();
-        const clickY = (e.clientY - rect.top) * (184 / rect.height);
+        const clickY = (e.clientY - rect.top) * (188 / rect.height);
         const targetDiatonic = topLineDiatonic - Math.round((clickY - topY) / stepPx);
         const octave = Math.floor(targetDiatonic / 7);
         const stepName = REV_DIATONIC[((targetDiatonic % 7) + 7) % 7];
-        let midi = (octave + 1) * 12 + { C:0, D:2, E:4, F:5, G:7, A:9, B:11 }[stepName];
+        let midi = (octave + 1) * 12 + STEP_BASE_SEMI[stepName];
         if (effKeySig > 0 && activeSigLetters.includes(stepName)) midi += 1;
         if (effKeySig < 0 && activeSigLetters.includes(stepName)) midi -= 1;
         if (!state.transposedView) midi += inst.transpose;
@@ -1482,9 +1677,7 @@ function togglePitchInChord(ev, midi) {
   if (!ev.pitches) ev.pitches = [];
   const existIdx = ev.pitches.findIndex(p => p.midi === midi);
   if (existIdx >= 0) {
-    if (ev.pitches.length > 1) {
-      ev.pitches.splice(existIdx, 1);
-    }
+    if (ev.pitches.length > 1) ev.pitches.splice(existIdx, 1);
   } else {
     const nBase = midiToNote(midi, useFlats);
     const alter = nBase.step.includes("#") ? 1 : (nBase.step.includes("b") ? -1 : 0);
@@ -1518,7 +1711,6 @@ function inserirNotaMidi(midi, forceChord = false) {
   const inst = state.instruments[state.selectedInst];
   const activeV = state.activeVoice || 1;
 
-  // Empilha nota no acorde selecionado se Modo Acorde ou Shift+Clique estiver ativo
   if ((state.chordMode || forceChord) && state.selectedNoteIdx !== null && inst.notes[state.selectedNoteIdx]) {
     const selEv = inst.notes[state.selectedNoteIdx];
     if (!selEv.isRest && (selEv.voice || 1) === activeV) {
@@ -1543,6 +1735,7 @@ function inserirNotaMidi(midi, forceChord = false) {
     lyric: "",
     dynamic: "",
     artic: "",
+    fermata: false,
     tie: false
   });
   inserirEventoNaPartitura(ev);
@@ -1552,20 +1745,14 @@ function inserirNotaMidi(midi, forceChord = false) {
 
 function inserirPausa() {
   const ev = migrarEvento({
-    midi: 71,
-    step: "B",
-    octave: 4,
+    midi: 71, step: "B", octave: 4,
     duration: state.currentDur,
     dots: state.activeDots,
     dotted: state.activeDots > 0,
     tuplet: state.activeTuplet ? { ...state.activeTuplet } : null,
     voice: state.activeVoice || 1,
     isRest: true,
-    chord: "",
-    lyric: "",
-    dynamic: "",
-    artic: "",
-    tie: false
+    chord: "", lyric: "", dynamic: "", artic: "", fermata: false, tie: false
   });
   inserirEventoNaPartitura(ev);
   renderAll();
@@ -1680,6 +1867,16 @@ function removerInst(idx) {
 function toggleMute(idx) { state.instruments[idx].muted = !state.instruments[idx].muted; renderSidebar(); }
 function toggleSolo(idx) { state.instruments[idx].solo = !state.instruments[idx].solo; renderSidebar(); }
 
+function toggleFermataSelecionada() {
+  const inst = state.instruments[state.selectedInst];
+  const idx = state.selectedNoteIdx ?? inst.notes.length - 1;
+  if (idx < 0 || !inst.notes[idx]) return;
+  pushHistory();
+  inst.notes[idx].fermata = !inst.notes[idx].fermata;
+  document.getElementById("dbStatus").textContent = inst.notes[idx].fermata ? "𝄐 Fermata ativada" : "Fermata removida";
+  renderScore();
+}
+
 function toggleLigaduraSelecionada() {
   const inst = state.instruments[state.selectedInst];
   const idx = state.selectedNoteIdx ?? inst.notes.length - 1;
@@ -1726,8 +1923,15 @@ function editarLetraSelecionada() {
   if (val !== null) { pushHistory(); inst.notes[idx].lyric = val; renderScore(); }
 }
 
-// MusicXML Polifônico (<chord/> e <voice>)
+// MusicXML com Clave de Dó, Ritornelos, Casas e Enarmonia
 function escXml(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function getXmlClefAttrs(clef) {
+  if (clef === "bass") return { sign: "F", line: "4" };
+  if (clef === "alto") return { sign: "C", line: "3" };
+  if (clef === "tenor") return { sign: "C", line: "4" };
+  return { sign: "G", line: "2" };
+}
+
 function exportarMusicXML() {
   const titulo = document.getElementById("scoreTitle").value || state.titulo || "Partitura Iza";
   const divisions = 240;
@@ -1737,7 +1941,8 @@ function exportarMusicXML() {
   state.instruments.forEach((inst, idx) => {
     const pid = `P${idx + 1}`;
     partListXml += `<score-part id="${pid}"><part-name>${escXml(inst.name)}</part-name></score-part>\n`;
-    const sign = inst.clef === "bass" ? "F" : "G", line = inst.clef === "bass" ? "4" : "2", fifths = state.keySig || 0;
+    const { sign, line } = getXmlClefAttrs(inst.clef);
+    const fifths = state.keySig || 0;
     const transpXml = inst.transpose !== 0 ? `<transpose><diatonic>${Math.round(inst.transpose * 7 / 12)}</diatonic><chromatic>-${inst.transpose}</chromatic></transpose>` : "";
     const measures = buildMeasuresAllVoices(inst.notes);
 
@@ -1746,7 +1951,16 @@ function exportarMusicXML() {
 
     measures.forEach((mObj, mIdx) => {
       const mNum = mIdx + 1;
+      const marks = (state.measureMarks && state.measureMarks[mIdx]) || {};
       partsXml += `<measure number="${mNum}"${mObj.isPickup ? ' implicit="yes"' : ''}>\n`;
+
+      if (marks.repeatStart || marks.ending === 1 || marks.ending === 2) {
+        partsXml += `<barline location="left">`;
+        if (marks.repeatStart) partsXml += `<bar-style>heavy-light</bar-style><repeat direction="forward"/>`;
+        if (marks.ending === 1 || marks.ending === 2) partsXml += `<ending number="${marks.ending}" type="start"/>`;
+        partsXml += `</barline>\n`;
+      }
+
       if (mIdx === 0 || (state.measureTimeSigs && state.measureTimeSigs[mIdx])) {
         const [beats, beatType] = mObj.timeSig.split("/");
         partsXml += `<attributes>`;
@@ -1781,6 +1995,7 @@ function exportarMusicXML() {
             partsXml += `<note><rest/><duration>${d}</duration><voice>${voiceNum}</voice><type>${typeNames[n.duration] || "quarter"}</type>`;
             for (let dt = 0; dt < dots; dt++) partsXml += `<dot/>`;
             if (n.tuplet) partsXml += `<time-modification><actual-notes>${n.tuplet.actual}</actual-notes><normal-notes>${n.tuplet.normal}</normal-notes></time-modification>`;
+            if (n.fermata) partsXml += `<notations><fermata type="upright"/></notations>`;
             partsXml += `</note>\n`;
           } else {
             const pitches = n.pitches && n.pitches.length ? n.pitches : [{ midi: n.midi, tie: n.tie }];
@@ -1802,6 +2017,7 @@ function exportarMusicXML() {
               if (wasTied) notations += `<tied type="stop"/>`;
               if (startsTie) notations += `<tied type="start"/>`;
               if (pIdx === 0 && n.artic) notations += `<articulations><${n.artic}/></articulations>`;
+              if (pIdx === 0 && n.fermata) notations += `<fermata type="upright"/>`;
               if (notations) partsXml += `<notations>${notations}</notations>`;
               if (pIdx === 0 && n.lyric) partsXml += `<lyric><syllabic>single</syllabic><text>${escXml(n.lyric)}</text></lyric>`;
               partsXml += `</note>\n`;
@@ -1811,6 +2027,15 @@ function exportarMusicXML() {
         });
       });
 
+      if (marks.repeatEnd || marks.doubleBar || marks.ending === 1 || marks.ending === 2) {
+        partsXml += `<barline location="right">`;
+        if (marks.repeatEnd) partsXml += `<bar-style>light-heavy</bar-style><repeat direction="backward"/>`;
+        else if (marks.doubleBar) partsXml += `<bar-style>light-light</bar-style>`;
+        if (marks.ending === 1) partsXml += `<ending number="1" type="stop"/>`;
+        else if (marks.ending === 2) partsXml += `<ending number="2" type="discontinue"/>`;
+        partsXml += `</barline>\n`;
+      }
+
       partsXml += `</measure>\n`;
     });
     partsXml += `</part>\n`;
@@ -1819,7 +2044,7 @@ function exportarMusicXML() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="3.1">\n  <work><work-title>${escXml(titulo)}</work-title></work>\n  <identification><creator type="composer">${escXml(state.compositor)}</creator><encoding><software>Iza Estudio Orquestral</software></encoding></identification>\n  <part-list>\n${partListXml}  </part-list>\n${partsXml}</score-partwise>`;
   const blob = new Blob([xml], { type: "application/vnd.recordare.musicxml+xml" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Iza_${titulo.replace(/\s+/g, "_")}.musicxml`; a.click();
-  document.getElementById("dbStatus").textContent = "✓ MusicXML polifônico exportado";
+  document.getElementById("dbStatus").textContent = "✓ MusicXML completo exportado";
 }
 
 function importarMusicXML(event) {
@@ -1832,31 +2057,46 @@ function importarMusicXML(event) {
       const tempoEl = doc.querySelector("sound[tempo]");
       if (tempoEl) state.bpm = Math.round(Number(tempoEl.getAttribute("tempo"))) || state.bpm;
       const fifthsEl = doc.querySelector("key > fifths");
-      if (fifthsEl) state.keySig = Math.max(-6, Math.min(6, Number(fifthsEl.textContent) || 0));
+      if (fifthsEl) state.keySig = Math.max(-7, Math.min(7, Number(fifthsEl.textContent) || 0));
       const beatsEl = doc.querySelector("time > beats"), beatTypeEl = doc.querySelector("time > beat-type");
       if (beatsEl && beatTypeEl) state.timeSig = `${beatsEl.textContent}/${beatTypeEl.textContent}`;
       const partNames = {};
       doc.querySelectorAll("part-list > score-part").forEach(sp => { partNames[sp.getAttribute("id")] = sp.querySelector("part-name")?.textContent || "Instrumento"; });
       const typeMap = { whole: "w", half: "h", quarter: "q", eighth: "8", "16th": "16", "32nd": "32", "64th": "64" };
-      const stepBase = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
       const novasPartes = [];
       state.measureTimeSigs = {};
+      state.measureMarks = {};
       state.pickup = false;
 
       doc.querySelectorAll("score-partwise > part").forEach((partEl, pIdx) => {
         const pid = partEl.getAttribute("id"), nome = partNames[pid] || pid;
-        const clef = (partEl.querySelector("clef > sign")?.textContent || "G") === "F" ? "bass" : "treble";
+        const cSign = partEl.querySelector("clef > sign")?.textContent || "G";
+        const cLine = partEl.querySelector("clef > line")?.textContent || "2";
+        const clef = cSign === "F" ? "bass" : (cSign === "C" ? (cLine === "4" ? "tenor" : "alto") : "treble");
         const transpose = Math.abs(Number(partEl.querySelector("transpose > chromatic")?.textContent || 0));
         const notes = [];
         const lastEventByVoice = { 1: null, 2: null };
         let pendingChord = "", pendingDyn = "";
 
         partEl.querySelectorAll("measure").forEach((mEl, mIdx) => {
-          if (pIdx === 0 && mIdx === 0 && mEl.getAttribute("implicit") === "yes") state.pickup = true;
-          const mBeats = mEl.querySelector("attributes > time > beats")?.textContent;
-          const mBeatType = mEl.querySelector("attributes > time > beat-type")?.textContent;
-          if (pIdx === 0 && mIdx > 0 && mBeats && mBeatType) {
-            state.measureTimeSigs[mIdx] = `${mBeats}/${mBeatType}`;
+          if (pIdx === 0) {
+            if (mIdx === 0 && mEl.getAttribute("implicit") === "yes") state.pickup = true;
+            const mBeats = mEl.querySelector("attributes > time > beats")?.textContent;
+            const mBeatType = mEl.querySelector("attributes > time > beat-type")?.textContent;
+            if (mIdx > 0 && mBeats && mBeatType) state.measureTimeSigs[mIdx] = `${mBeats}/${mBeatType}`;
+
+            const repFwd = mEl.querySelector("barline repeat[direction='forward']");
+            const repBwd = mEl.querySelector("barline repeat[direction='backward']");
+            const bStyle = mEl.querySelector("barline[location='right'] > bar-style")?.textContent;
+            const endingEl = mEl.querySelector("barline ending[type='start']");
+            if (repFwd || repBwd || bStyle === "light-light" || endingEl) {
+              state.measureMarks[mIdx] = {
+                repeatStart: Boolean(repFwd),
+                repeatEnd: Boolean(repBwd),
+                doubleBar: bStyle === "light-light",
+                ending: endingEl ? (Number(endingEl.getAttribute("number")) || 0) : 0
+              };
+            }
           }
 
           Array.from(mEl.children).forEach(child => {
@@ -1878,25 +2118,27 @@ function importarMusicXML(event) {
               const normal = Number(child.querySelector("time-modification > normal-notes")?.textContent || 0);
               const tuplet = (actual > 0 && normal > 0) ? { actual, normal } : null;
               const tieStart = Array.from(child.querySelectorAll("tie")).some(t => t.getAttribute("type") === "start");
+              const fermata = Boolean(child.querySelector("fermata"));
               const lyric = child.querySelector("lyric > text")?.textContent || "";
               const artic = child.querySelector("staccato") ? "staccato" : (child.querySelector("accent") ? "accent" : (child.querySelector("tenuto") ? "tenuto" : ""));
 
               if (child.querySelector("rest")) {
-                const ev = migrarEvento({ midi: 71, step: "B", octave: 4, duration, dots, tuplet, voice, isRest: true, chord: pendingChord, lyric, dynamic: pendingDyn, artic: "", tie: false });
+                const ev = migrarEvento({ midi: 71, step: "B", octave: 4, duration, dots, tuplet, voice, isRest: true, chord: pendingChord, lyric, dynamic: pendingDyn, artic: "", fermata, tie: false });
                 notes.push(ev);
                 lastEventByVoice[voice] = ev;
               } else {
                 const step = child.querySelector("pitch > step")?.textContent || "C";
                 const alter = Number(child.querySelector("pitch > alter")?.textContent || 0);
                 const octave = Number(child.querySelector("pitch > octave")?.textContent || 4);
-                const nObj = midiToNote((octave + 1) * 12 + (stepBase[step] || 0) + alter + transpose, state.keySig < 0);
-                const pitchItem = normalizePitchObj({ ...nObj, tie: tieStart }, tieStart);
+                const midi = (octave + 1) * 12 + (STEP_BASE_SEMI[step] || 0) + alter + transpose;
+                const spelledStep = step + (alter === 1 ? "#" : (alter === -1 ? "b" : ""));
+                const pitchItem = normalizePitchObj({ midi, step: spelledStep, octave, alter, tie: tieStart }, tieStart);
 
                 if (isChordTag && lastEventByVoice[voice] && !lastEventByVoice[voice].isRest) {
                   lastEventByVoice[voice].pitches.push(pitchItem);
                   syncEventRootFromPitches(lastEventByVoice[voice]);
                 } else {
-                  const ev = migrarEvento({ ...nObj, duration, dots, tuplet, voice, pitches: [pitchItem], isRest: false, chord: pendingChord, lyric, dynamic: pendingDyn, artic, tie: tieStart });
+                  const ev = migrarEvento({ midi, step: spelledStep, octave, duration, dots, tuplet, voice, pitches: [pitchItem], isRest: false, chord: pendingChord, lyric, dynamic: pendingDyn, artic, fermata, tie: tieStart });
                   notes.push(ev);
                   lastEventByVoice[voice] = ev;
                 }
@@ -1911,7 +2153,7 @@ function importarMusicXML(event) {
         pushHistory();
         state.dbId = null; state.titulo = workTitle; document.getElementById("scoreTitle").value = state.titulo;
         state.instruments = novasPartes; state.selectedInst = 0; state.selectedNoteIdx = null;
-        buildPiano(); renderAll(); document.getElementById("dbStatus").textContent = "✓ MusicXML polifônico importado";
+        buildPiano(); renderAll(); document.getElementById("dbStatus").textContent = "✓ MusicXML completo importado";
       }
     } catch (err) { alert("Erro ao ler MusicXML: " + err.message); }
     event.target.value = "";
@@ -1919,14 +2161,15 @@ function importarMusicXML(event) {
   reader.readAsText(file);
 }
 
-// MIDI Polifônico
+// MIDI
 function writeVarLen(val) { let bytes = [val & 0x7F]; while ((val >>= 7) > 0) bytes.unshift((val & 0x7F) | 0x80); return bytes; }
 function getGMPatch(inst) {
   const n = inst.name.toLowerCase();
   if (n.includes("alto")) return 65; if (n.includes("tenor")) return 66; if (n.includes("soprano")) return 64;
   if (n.includes("barítono") || n.includes("baritono")) return 67; if (n.includes("flauta")) return 73;
   if (n.includes("clarinete")) return 71; if (n.includes("trompete")) return 56; if (n.includes("trompa")) return 60;
-  if (n.includes("trombone")) return 57; if (n.includes("violino")) return 40; if (n.includes("violoncelo")) return 42;
+  if (n.includes("trombone")) return 57; if (n.includes("violino")) return 40; if (n.includes("viola")) return 41;
+  if (n.includes("violoncelo")) return 42; if (n.includes("fagote")) return 70;
   return 0;
 }
 function exportarMIDI() {
@@ -2034,15 +2277,11 @@ function importarMIDI(event) {
             if (r >= 0.2) return { duration: "16", dots: 0 };
             return { duration: "32", dots: 0 };
           };
-          // Agrupa notas que iniciam no mesmo instante como acordes
           const grouped = [];
           rawNotes.slice(0, 800).forEach(rn => {
             const last = grouped[grouped.length - 1];
-            if (last && Math.abs(rn.start - last.start) <= tpq * 0.08) {
-              last.midis.push(rn.midi);
-            } else {
-              grouped.push({ start: rn.start, dur: rn.dur, midis: [rn.midi] });
-            }
+            if (last && Math.abs(rn.start - last.start) <= tpq * 0.08) last.midis.push(rn.midi);
+            else grouped.push({ start: rn.start, dur: rn.dur, midis: [rn.midi] });
           });
 
           const notes = [];
@@ -2071,7 +2310,7 @@ function importarMIDI(event) {
   reader.readAsArrayBuffer(file);
 }
 
-// Síntese de Áudio Polifônica com Ligadura Individual por Altura
+// Síntese de Áudio Polifônica com Execução Real de Ritornelos, Casas e Fermatas
 let audioCtx = null, playTimers = [], loopTimer = null, isPlaying = false;
 
 function ensureAudioContext() {
@@ -2122,126 +2361,125 @@ function clearPlaybackTimers() {
   if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
 }
 
-function getTickOffsetForNote(inst, targetIdx) {
-  if (targetIdx === null || !inst.notes[targetIdx]) return 0;
-  const targetVoice = inst.notes[targetIdx].voice || 1;
-  let ticks = 0;
-  for (let i = 0; i < targetIdx && i < inst.notes.length; i++) {
-    if ((inst.notes[i].voice || 1) === targetVoice) {
-      ticks += calcEventTicks(inst.notes[i]);
+function buildFormalMeasureSequence(totalMeasures) {
+  const seq = [];
+  const marks = state.measureMarks || {};
+  let m = 0, pass = 1, lastRepeatStart = 0, guard = 0;
+  const repeatedEnds = new Set();
+
+  while (m < totalMeasures && guard < 250) {
+    guard++;
+    const mk = marks[m] || {};
+    if (mk.repeatStart) lastRepeatStart = m;
+
+    if (mk.ending === 1 && pass > 1) {
+      m++;
+      continue;
     }
+
+    seq.push(m);
+
+    if (mk.repeatEnd && !repeatedEnds.has(m)) {
+      repeatedEnds.add(m);
+      pass = 2;
+      m = lastRepeatStart;
+      continue;
+    }
+    m++;
   }
-  return ticks;
+  return seq.length ? seq : [0];
 }
 
-function scheduleCycle(startTick) {
+function scheduleCycle(startMeasureIdx) {
   clearPlaybackTimers();
   const beatSec = 60 / Math.max(40, state.bpm || 104);
   const anySolo = state.instruments.some(i => i.solo);
-  let maxDurationSec = 0;
 
-  state.instruments.forEach((inst, instIdx) => {
-    if (inst.muted || (anySolo && !inst.solo)) return;
-    const fam = detectFamily(inst);
+  const instMeasuresList = state.instruments.map(inst => buildMeasuresAllVoices(inst.notes));
+  const totalMeasures = Math.max(1, ...instMeasuresList.map(ms => ms.length));
+  const fullSeq = buildFormalMeasureSequence(totalMeasures);
+  const startPos = Math.max(0, fullSeq.indexOf(startMeasureIdx));
+  const activeSeq = fullSeq.slice(startPos);
 
-    [1, 2].forEach(voiceNum => {
-      const voiceEntries = [];
-      inst.notes.forEach((n, nIdx) => {
-        if ((n.voice || 1) === voiceNum) voiceEntries.push({ n, nIdx });
-      });
-      if (!voiceEntries.length) return;
+  let timelineSec = 0;
 
-      let curTick = 0;
-      let currentDyn = "mf";
-      const skipVoicePitchPairs = new Set();
+  activeSeq.forEach(mIdx => {
+    const capTicks = getMeasureCapacityTicks(getTimeSigForMeasure(mIdx));
+    let stepDurationSec = (capTicks / TPQ) * beatSec;
 
-      voiceEntries.forEach(({ n, nIdx }, vIdx) => {
-        if (n.dynamic) currentDyn = n.dynamic;
-        const noteTicks = calcEventTicks(n);
-        const noteEndTick = curTick + noteTicks;
+    // Verifica se há fermata neste compasso em algum instrumento ativo
+    state.instruments.forEach((inst, iIdx) => {
+      if (inst.muted || (anySolo && !inst.solo)) return;
+      const mObj = instMeasuresList[iIdx][mIdx];
+      if (!mObj) return;
+      const hasFermata = [...mObj.v1.items, ...mObj.v2.items].some(it => it.n.fermata);
+      if (hasFermata) stepDurationSec *= 1.5;
+    });
 
-        if (noteEndTick > startTick) {
-          const delaySec = Math.max(0, (curTick - startTick) / TPQ) * beatSec;
-          const playTicks = curTick >= startTick ? noteTicks : (noteEndTick - startTick);
-          const sec = (playTicks / TPQ) * beatSec;
+    if (state.metronome) {
+      const capBeats = Math.max(1, Math.round(capTicks / TPQ));
+      const beatStepSec = stepDurationSec / capBeats;
+      for (let b = 0; b < capBeats; b++) {
+        const clickTime = timelineSec + b * beatStepSec;
+        playTimers.push(setTimeout(() => {
+          if (isPlaying) playClick(b === 0);
+        }, clickTime * 1000));
+      }
+    }
+
+    state.instruments.forEach((inst, instIdx) => {
+      if (inst.muted || (anySolo && !inst.solo)) return;
+      const fam = detectFamily(inst);
+      const mObj = instMeasuresList[instIdx][mIdx];
+      if (!mObj) return;
+
+      [1, 2].forEach(voiceNum => {
+        const vItems = voiceNum === 1 ? mObj.v1.items : mObj.v2.items;
+        vItems.forEach(({ n, nIdx, ticks, tickStart }) => {
+          const onsetSec = timelineSec + (tickStart / TPQ) * beatSec;
+          const durSec = (ticks / TPQ) * beatSec * (n.fermata ? 1.75 : 0.95);
 
           if (instIdx === state.selectedInst && voiceNum === (state.activeVoice || 1)) {
             playTimers.push(setTimeout(() => {
               if (!isPlaying) return;
               state.selectedNoteIdx = nIdx;
               renderScore();
-            }, delaySec * 1000));
+            }, onsetSec * 1000));
           }
 
           if (!n.isRest) {
-            const pitches = n.pitches && n.pitches.length ? n.pitches : [{ midi: n.midi, tie: n.tie }];
+            const pitches = n.pitches && n.pitches.length ? n.pitches : [{ midi: n.midi }];
             const scale = 1 / Math.sqrt(pitches.length);
-            const capturedDyn = currentDyn;
-
-            pitches.forEach(p => {
-              const pairKey = `${vIdx}:${p.midi}`;
-              if (skipVoicePitchPairs.has(pairKey)) return;
-
-              let sustainedTicks = playTicks;
-              let lookV = vIdx;
-              let hasTie = Boolean(p.tie || n.tie);
-
-              while (hasTie && lookV + 1 < voiceEntries.length) {
-                const nextEv = voiceEntries[lookV + 1].n;
-                if (nextEv.isRest) break;
-                const nextPitches = nextEv.pitches && nextEv.pitches.length ? nextEv.pitches : [{ midi: nextEv.midi, tie: nextEv.tie }];
-                const matchP = nextPitches.find(np => np.midi === p.midi);
-                if (!matchP) break;
-                skipVoicePitchPairs.add(`${lookV + 1}:${p.midi}`);
-                sustainedTicks += calcEventTicks(nextEv);
-                lookV++;
-                hasTie = Boolean(matchP.tie || nextEv.tie);
-              }
-
-              const sustainedSec = (sustainedTicks / TPQ) * beatSec;
-              playTimers.push(setTimeout(() => {
-                if (!isPlaying) return;
-                playTone(p.midi, sustainedSec * 0.95, inst.transpose, fam, capturedDyn, n.artic, scale);
-              }, delaySec * 1000));
-            });
+            const dyn = n.dynamic || "mf";
+            playTimers.push(setTimeout(() => {
+              if (!isPlaying) return;
+              pitches.forEach(p => playTone(p.midi, durSec, inst.transpose, fam, dyn, n.artic, scale));
+            }, onsetSec * 1000));
           }
-
-          if (delaySec + sec > maxDurationSec) maxDurationSec = delaySec + sec;
-        }
-        curTick = noteEndTick;
+        });
       });
     });
+
+    timelineSec += stepDurationSec;
   });
 
-  if (state.metronome && maxDurationSec > 0) {
-    const capBeats = Math.round(getMeasureCapacityTicks(state.timeSig || "4/4") / TPQ);
-    const totalBeats = Math.ceil(maxDurationSec / beatSec);
-    const startBeat = Math.round(startTick / TPQ);
-    for (let b = 0; b < totalBeats; b++) {
-      playTimers.push(setTimeout(() => {
-        if (isPlaying) playClick((startBeat + b) % Math.max(1, capBeats) === 0);
-      }, b * beatSec * 1000));
-    }
-  }
-
-  if (state.loopMode && maxDurationSec > 0) {
+  if (state.loopMode && timelineSec > 0) {
     loopTimer = setTimeout(() => {
       if (!isPlaying || !state.loopMode) return;
-      scheduleCycle(startTick);
-    }, Math.max(120, maxDurationSec * 1000 + 120));
+      scheduleCycle(startMeasureIdx);
+    }, Math.max(120, timelineSec * 1000 + 80));
   } else {
     playTimers.push(setTimeout(() => {
       if (!state.loopMode) isPlaying = false;
-    }, maxDurationSec * 1000 + 80));
+    }, timelineSec * 1000 + 80));
   }
 }
 
 function togglePlay() {
   ensureAudioContext();
-  const refInst = state.instruments[state.selectedInst] || state.instruments[0];
-  const startTick = (refInst && state.selectedNoteIdx !== null) ? getTickOffsetForNote(refInst, state.selectedNoteIdx) : 0;
+  const startM = state.selectedNoteIdx !== null ? getSelectedMeasureIndex() : 0;
   isPlaying = true;
-  scheduleCycle(startTick);
+  scheduleCycle(startM);
 }
 
 function stopPlay() {
@@ -2276,6 +2514,7 @@ document.addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); editarCifraSelecionada(); return; }
   if (e.ctrlKey && e.key.toLowerCase() === "l") { e.preventDefault(); editarLetraSelecionada(); return; }
   const keyMap = { c: 60, d: 62, e: 64, f: 65, g: 67, a: 69, b: 71 }, k = e.key.toLowerCase();
+  if (k === "e" && !e.shiftKey && state.selectedNoteIdx !== null) { alternarEnarmoniaSelecionada(); return; }
   if (keyMap[k]) inserirNotaMidi(keyMap[k] + (e.shiftKey ? 1 : 0));
   else if (["1","2","3","4","5","6","7"].includes(k)) setDur({ "1":"w", "2":"h", "3":"q", "4":"8", "5":"16", "6":"32", "7":"64" }[k]);
   else if (k === "m") toggleChordMode();
@@ -2328,6 +2567,7 @@ function novaComposicao() {
   state.titulo = "Nova Composição";
   state.pickup = false;
   state.measureTimeSigs = {};
+  state.measureMarks = {};
   state.selectedNoteIdx = null;
   state.activeVoice = 1;
   document.getElementById("scoreTitle").value = state.titulo;
@@ -2382,7 +2622,7 @@ function aplicarTranscricao(instIdx, data) {
   pushHistory();
   state.bpm = data.bpm || state.bpm;
   if (data.titulo) { state.titulo = data.titulo; document.getElementById("scoreTitle").value = state.titulo; }
-  state.instruments[instIdx].notes = data.eventos.map(ev => migrarEvento({ ...ev, voice: 1, chord: "", lyric: "", dynamic: "", artic: "", tie: false }));
+  state.instruments[instIdx].notes = data.eventos.map(ev => migrarEvento({ ...ev, voice: 1, chord: "", lyric: "", dynamic: "", artic: "", fermata: false, tie: false }));
   state.selectedInst = instIdx;
   state.selectedNoteIdx = null;
   state.activeVoice = 1;
@@ -2415,7 +2655,7 @@ async function exportarPNG() {
     for (const svg of svgs) {
       const vb = svg.viewBox.baseVal;
       const w = (vb && vb.width ? vb.width : 940) * scale;
-      const h = (vb && vb.height ? vb.height : 184) * scale;
+      const h = (vb && vb.height ? vb.height : 188) * scale;
       if (w + padX * 2 > maxW) maxW = w + padX * 2;
       const xml = new XMLSerializer().serializeToString(svg);
       const img = await new Promise((resolve) => {
