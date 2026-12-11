@@ -25,9 +25,9 @@
     .brand-badge { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #1B263B, #2D3E5E); color: #E0A928; display: grid; place-items: center; font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 700; border: 1px solid var(--gold); }
     .brand h1 { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700; line-height: 1; }
     .brand span { font-size: 12px; color: var(--gold); font-weight: 600; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    button, select, input { font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 7px 11px; outline: none; }
-    button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    button, select, input { font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 7px 10px; outline: none; }
+    button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
     button:hover { border-color: var(--gold); background: var(--surface-alt); }
     button.primary { background: var(--ink); color: #FAF8F5; border-color: var(--ink); }
     body.dark button.primary { background: var(--gold); color: #111622; border-color: var(--gold); }
@@ -88,6 +88,9 @@
     <button class="gold" onclick="abrirModal('modalTranscricao')">🎬 YouTube / Áudio / Mic</button>
     <button onclick="salvarNoBanco()">💾 Salvar</button>
     <button onclick="abrirListaBanco()">📂 Salvas</button>
+    <button onclick="exportarMusicXML()" title="Abrir no MuseScore / Finale / Sibelius">📤 MusicXML</button>
+    <button onclick="document.getElementById('xmlImportInput').click()" title="Importar partitura MusicXML">📥 Importar XML</button>
+    <input type="file" id="xmlImportInput" accept=".xml,.musicxml" style="display:none;" onchange="importarMusicXML(event)" />
     <button onclick="exportarPNG()">🖼️ PNG</button>
     <button onclick="window.print()">🖨️ PDF</button>
     <button onclick="document.body.classList.toggle('dark')">🌓</button>
@@ -585,7 +588,174 @@ function editarLetraSelecionada() {
   if (val !== null) { inst.notes[idx].lyric = val; renderScore(); }
 }
 
-// Síntese de timbres diferenciados + metrônomo
+// ==========================================================
+// EXPORTAÇÃO E IMPORTAÇÃO MUSICXML (MUSESCORE / FINALE / SIBELIUS)
+// ==========================================================
+function escXml(str) {
+  return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function exportarMusicXML() {
+  const titulo = document.getElementById("scoreTitle").value || state.titulo || "Partitura Iza";
+  const divisions = 4; // 4 divisões por semínima (16 = semicolcheia)
+  const durDivs = { w: 16, h: 8, q: 4, "8": 2, "16": 1 };
+  const typeNames = { w: "whole", h: "half", q: "quarter", "8": "eighth", "16": "16th" };
+  const [beats, beatType] = (state.timeSig || "4/4").split("/");
+  const measureDivCapacity = Number(beats) * (16 / Number(beatType));
+
+  let partListXml = "";
+  let partsXml = "";
+
+  state.instruments.forEach((inst, idx) => {
+    const pid = `P${idx + 1}`;
+    partListXml += `<score-part id="${pid}"><part-name>${escXml(inst.name)}</part-name></score-part>\n`;
+
+    const sign = inst.clef === "bass" ? "F" : "G";
+    const line = inst.clef === "bass" ? "4" : "2";
+    const fifths = state.keySig || 0;
+    const transpXml = inst.transpose !== 0
+      ? `<transpose><diatonic>${Math.round(inst.transpose * 7 / 12)}</diatonic><chromatic>-${inst.transpose}</chromatic></transpose>`
+      : "";
+
+    partsXml += `<part id="${pid}">\n<measure number="1">\n<attributes><divisions>${divisions}</divisions><key><fifths>${fifths}</fifths></key><time><beats>${beats}</beats><beat-type>${beatType}</beat-type></time><clef><sign>${sign}</sign><line>${line}</line></clef>${transpXml}</attributes>\n`;
+    partsXml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${state.bpm}</per-minute></metronome></direction-type><sound tempo="${state.bpm}"/></direction>\n`;
+
+    let accDivs = 0, measureNum = 1;
+    inst.notes.forEach((n) => {
+      let d = durDivs[n.duration] || 4;
+      if (n.dotted) d = Math.round(d * 1.5);
+
+      if (accDivs > 0 && accDivs + d > measureDivCapacity) {
+        measureNum++;
+        accDivs = 0;
+        partsXml += `</measure>\n<measure number="${measureNum}">\n`;
+      }
+
+      if (n.chord) {
+        const rootStep = n.chord[0].toUpperCase();
+        const rootAlter = n.chord[1] === "#" ? 1 : (n.chord[1] === "b" ? -1 : 0);
+        const kind = n.chord.includes("m") ? "minor" : "major";
+        partsXml += `<harmony><root><root-step>${rootStep}</root-step>${rootAlter !== 0 ? `<root-alter>${rootAlter}</root-alter>` : ""}</root><kind>${kind}</kind></harmony>\n`;
+      }
+
+      if (n.dynamic) {
+        partsXml += `<direction placement="below"><direction-type><dynamics><${escXml(n.dynamic)}/></dynamics></direction-type></direction>\n`;
+      }
+
+      partsXml += `<note>`;
+      if (n.isRest) {
+        partsXml += `<rest/>`;
+      } else {
+        const soundedMidi = n.midi - inst.transpose;
+        const nObj = midiToNote(soundedMidi, (state.keySig || 0) < 0);
+        const step = nObj.step[0];
+        const alter = nObj.step.includes("#") ? 1 : (nObj.step.includes("b") ? -1 : 0);
+        partsXml += `<pitch><step>${step}</step>${alter !== 0 ? `<alter>${alter}</alter>` : ""}<octave>${nObj.octave}</octave></pitch>`;
+      }
+      partsXml += `<duration>${d}</duration><type>${typeNames[n.duration] || "quarter"}</type>${n.dotted ? "<dot/>" : ""}`;
+      if (n.lyric) {
+        partsXml += `<lyric><syllabic>single</syllabic><text>${escXml(n.lyric)}</text></lyric>`;
+      }
+      partsXml += `</note>\n`;
+      accDivs += d;
+    });
+
+    partsXml += `</measure>\n</part>\n`;
+  });
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="3.1">
+  <work><work-title>${escXml(titulo)}</work-title></work>
+  <identification><creator type="composer">${escXml(state.compositor)}</creator><encoding><software>Iza Estudio Orquestral</software></encoding></identification>
+  <part-list>\n${partListXml}  </part-list>\n${partsXml}</score-partwise>`;
+
+  const blob = new Blob([xml], { type: "application/vnd.recordare.musicxml+xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Iza_${titulo.replace(/\s+/g, "_")}.musicxml`;
+  a.click();
+  document.getElementById("dbStatus").textContent = "✓ MusicXML exportado";
+}
+
+function importarMusicXML(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(e.target.result, "application/xml");
+      const workTitle = doc.querySelector("work-title")?.textContent || file.name.replace(/\.(musicxml|xml)$/i, "");
+      const tempoEl = doc.querySelector("sound[tempo]");
+      if (tempoEl) state.bpm = Math.round(Number(tempoEl.getAttribute("tempo"))) || state.bpm;
+
+      const fifthsEl = doc.querySelector("key > fifths");
+      if (fifthsEl) state.keySig = Math.max(-4, Math.min(4, Number(fifthsEl.textContent) || 0));
+
+      const beatsEl = doc.querySelector("time > beats");
+      const beatTypeEl = doc.querySelector("time > beat-type");
+      if (beatsEl && beatTypeEl) state.timeSig = `${beatsEl.textContent}/${beatTypeEl.textContent}`;
+
+      const partNames = {};
+      doc.querySelectorAll("part-list > score-part").forEach(sp => {
+        partNames[sp.getAttribute("id")] = sp.querySelector("part-name")?.textContent || "Instrumento";
+      });
+
+      const typeMap = { whole: "w", half: "h", quarter: "q", eighth: "8", "16th": "16" };
+      const stepBase = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const novasPartes = [];
+
+      doc.querySelectorAll("score-partwise > part").forEach(partEl => {
+        const pid = partEl.getAttribute("id");
+        const nome = partNames[pid] || pid;
+        const clefSign = partEl.querySelector("clef > sign")?.textContent || "G";
+        const clef = clefSign === "F" ? "bass" : "treble";
+        const chromEl = partEl.querySelector("transpose > chromatic");
+        const transpose = chromEl ? Math.abs(Number(chromEl.textContent)) : 0;
+        const notes = [];
+
+        partEl.querySelectorAll("note").forEach(nEl => {
+          if (nEl.querySelector("chord")) return; // ignora notas simultâneas secundárias na monofonia
+          const typeStr = nEl.querySelector("type")?.textContent || "quarter";
+          const duration = typeMap[typeStr] || "q";
+          const dotted = Boolean(nEl.querySelector("dot"));
+          const lyric = nEl.querySelector("lyric > text")?.textContent || "";
+
+          if (nEl.querySelector("rest")) {
+            notes.push({ midi: 71, step: "B", octave: 4, duration, dotted, isRest: true, chord: "", lyric, dynamic: "" });
+          } else {
+            const step = nEl.querySelector("pitch > step")?.textContent || "C";
+            const alter = Number(nEl.querySelector("pitch > alter")?.textContent || 0);
+            const octave = Number(nEl.querySelector("pitch > octave")?.textContent || 4);
+            const soundedMidi = (octave + 1) * 12 + (stepBase[step] || 0) + alter;
+            const writtenMidi = soundedMidi + transpose;
+            notes.push({ ...midiToNote(writtenMidi, state.keySig < 0), duration, dotted, isRest: false, chord: "", lyric, dynamic: "" });
+          }
+        });
+
+        novasPartes.push({ name: nome, clef, transpose, family: detectFamily({ name: nome }), muted: false, solo: false, notes });
+      });
+
+      if (novasPartes.length > 0) {
+        state.dbId = null;
+        state.titulo = workTitle;
+        document.getElementById("scoreTitle").value = workTitle;
+        state.instruments = novasPartes;
+        state.selectedInst = 0;
+        state.selectedNoteIdx = null;
+        buildPiano();
+        renderAll();
+        document.getElementById("dbStatus").textContent = "✓ MusicXML importado";
+      }
+    } catch (err) {
+      alert("Não foi possível ler o arquivo MusicXML: " + err.message);
+    }
+    event.target.value = "";
+  };
+  reader.readAsText(file);
+}
+
 let audioCtx = null, playTimers = [];
 function playTone(midi, durationSec = 0.4, instTranspose = 0, family = "piano", dynamic = "mf") {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -598,29 +768,25 @@ function playTone(midi, durationSec = 0.4, instTranspose = 0, family = "piano", 
   const gain = audioCtx.createGain();
 
   if (family === "reed" || family === "brass") {
-    osc.type = "sawtooth";
-    filter.type = "lowpass";
+    osc.type = "sawtooth"; filter.type = "lowpass";
     filter.frequency.setValueAtTime(family === "reed" ? 1350 : 1900, now);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(dynGain, now + 0.04);
     gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
   } else if (family === "strings") {
-    osc.type = "sawtooth";
-    filter.type = "lowpass";
+    osc.type = "sawtooth"; filter.type = "lowpass";
     filter.frequency.setValueAtTime(1100, now);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(dynGain * 0.9, now + 0.12);
     gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
   } else if (family === "woodwind") {
-    osc.type = "sine";
-    filter.type = "lowpass";
+    osc.type = "sine"; filter.type = "lowpass";
     filter.frequency.setValueAtTime(2400, now);
     gain.gain.setValueAtTime(0.001, now);
     gain.gain.linearRampToValueAtTime(dynGain, now + 0.03);
     gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
   } else {
-    osc.type = "triangle";
-    filter.type = "lowpass";
+    osc.type = "triangle"; filter.type = "lowpass";
     filter.frequency.setValueAtTime(2800, now);
     gain.gain.setValueAtTime(dynGain, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
