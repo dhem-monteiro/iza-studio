@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iza — Estúdio Orquestral | Maiza Dos Santos Leão</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #FAF8F5; --surface: #FFFFFF; --surface-alt: #F3EFE8;
+      --ink: #1B263B; --ink-muted: #5C677D; --gold: #B8860B;
+      --gold-soft: rgba(184, 134, 11, 0.14); --border: #E2DBD0; --success: #15803D;
+    }
+    body.dark {
+      --bg: #111622; --surface: #192132; --surface-alt: #222C42;
+      --ink: #F4F1EA; --ink-muted: #9BA5B8; --gold: #E0A928;
+      --gold-soft: rgba(224, 169, 40, 0.18); --border: #2C3750;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; min-height: 100vh; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 30; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-badge { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #1B263B, #2D3E5E); color: #E0A928; display: grid; place-items: center; font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 700; border: 1px solid var(--gold); }
+    .brand h1 { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700; line-height: 1; }
+    .brand span { font-size: 12px; color: var(--gold); font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    button, select, input { font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 7px 11px; outline: none; }
+    button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+    button:hover { border-color: var(--gold); background: var(--surface-alt); }
+    button.primary { background: var(--ink); color: #FAF8F5; border-color: var(--ink); }
+    body.dark button.primary { background: var(--gold); color: #111622; border-color: var(--gold); }
+    button.gold { background: var(--gold-soft); color: var(--gold); border-color: var(--gold); }
+    button.active { background: var(--gold); color: #FFF; border-color: var(--gold); }
+    .subbar { background: var(--surface-alt); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .group { display: flex; align-items: center; gap: 4px; padding-right: 10px; border-right: 1px solid var(--border); }
+    .group:last-child { border-right: none; }
+    .workspace { display: flex; flex: 1; }
+    aside { width: 265px; background: var(--surface); border-right: 1px solid var(--border); padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
+    .inst-card { padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); cursor: pointer; }
+    .inst-card.selected { border-color: var(--gold); background: var(--gold-soft); }
+    .inst-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; }
+    .inst-sub { font-size: 11px; color: var(--ink-muted); margin-top: 3px; display: flex; justify-content: space-between; }
+    .mini-btns button { padding: 2px 6px; font-size: 11px; border-radius: 5px; }
+    main { flex: 1; padding: 24px; display: flex; flex-direction: column; align-items: center; }
+    .sheet-paper { width: 100%; max-width: 980px; background: #FFFFFF; color: #1B263B; border: 1px solid #DFD7C8; border-radius: 6px; box-shadow: 0 12px 35px rgba(27, 38, 59, 0.08); padding: 36px 40px; }
+    .sheet-header { text-align: center; margin-bottom: 24px; border-bottom: 1px solid #EAE3D5; padding-bottom: 16px; }
+    .sheet-title-input { font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700; text-align: center; border: none; background: transparent; color: #1B263B; width: 100%; }
+    .sheet-meta { display: flex; justify-content: space-between; font-size: 13px; color: #5C677D; margin-top: 8px; }
+    .staff-block { margin-bottom: 26px; }
+    .staff-label { font-weight: 700; font-size: 13px; color: #1B263B; margin-bottom: 4px; display: flex; justify-content: space-between; }
+    svg.score-svg { width: 100%; height: 155px; display: block; cursor: crosshair; user-select: none; }
+    .piano-dock { background: var(--surface); border-top: 1px solid var(--border); padding: 10px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .piano-keys { display: flex; position: relative; height: 92px; user-select: none; }
+    .key-white { width: 38px; height: 92px; background: #FFF; border: 1px solid #CBD5E1; border-radius: 0 0 6px 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 11px; color: #475569; cursor: pointer; }
+    .key-black { width: 24px; height: 56px; background: #1B263B; color: #FFF; border-radius: 0 0 5px 5px; position: absolute; top: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; font-size: 10px; cursor: pointer; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none; place-items: center; z-index: 60; padding: 16px; }
+    .modal-backdrop.open { display: grid; }
+    .modal { background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 14px; max-width: 540px; width: 100%; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+    .modal h2 { font-family: 'Cormorant Garamond', serif; font-size: 24px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
+    .db-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; }
+    .status-pill { font-size: 12px; color: var(--success); font-weight: 600; }
+    @media print {
+      header, .subbar, aside, .piano-dock { display: none !important; }
+      body, main { background: #FFF !important; padding: 0 !important; }
+      .sheet-paper { box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 10mm !important; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">Iza</div>
+    <div>
+      <h1>Iza — Estúdio Orquestral</h1>
+      <span>✦ Dedicado à Maestrina Maiza Dos Santos Leão</span>
+    </div>
+  </div>
+  <div class="toolbar">
+    <button class="primary" onclick="togglePlay()">▶ Tocar</button>
+    <button onclick="stopPlay()">⏹ Parar</button>
+    <button class="gold" onclick="abrirModal('modalTranscricao')">🎬 YouTube / Áudio / Mic</button>
+    <button onclick="salvarNoBanco()">💾 Salvar</button>
+    <button onclick="abrirListaBanco()">📂 Salvas</button>
+    <button onclick="exportarPNG()">🖼️ PNG</button>
+    <button onclick="window.print()">🖨️ PDF</button>
+    <button onclick="document.body.classList.toggle('dark')">🌓</button>
+  </div>
+</header>
+
+<div class="subbar">
+  <div class="group">
+    <span style="font-size:12px;font-weight:700;">Duração:</span>
+    <button class="dur-btn" data-dur="w" onclick="setDur('w')">𝅝 (1)</button>
+    <button class="dur-btn" data-dur="h" onclick="setDur('h')">𝅗𝅥 (2)</button>
+    <button class="dur-btn active" data-dur="q" onclick="setDur('q')">♩ (3)</button>
+    <button class="dur-btn" data-dur="8" onclick="setDur('8')">♪ (4)</button>
+    <button class="dur-btn" data-dur="16" onclick="setDur('16')">𝅘𝅥𝅯 (5)</button>
+    <button id="btnDot" onclick="toggleDot()">• Ponto</button>
+    <button onclick="inserirPausa()">𝄽 Pausa (R)</button>
+  </div>
+  <div class="group">
+    <span style="font-size:12px;font-weight:700;">Leitura:</span>
+    <button id="btnTransposeMode" class="gold" onclick="toggleTransposedView()">🎼 Modo: Partes Transpostas</button>
+    <select id="viewFilter" onchange="renderScore()"><option value="all">Grade Completa</option></select>
+  </div>
+  <div class="group">
+    <label style="font-size:12px;font-weight:700;">BPM:</label>
+    <input type="number" id="bpmInput" value="104" min="40" max="220" style="width:68px;" onchange="state.bpm = +this.value" />
+    <button onclick="editarCifraSelecionada()">🎸 Cifra (Ctrl+K)</button>
+    <button onclick="editarLetraSelecionada()">🎤 Letra (Ctrl+L)</button>
+    <button onclick="removerUltimaNota()">⌫ Apagar</button>
+  </div>
+  <span class="status-pill" id="dbStatus">● Memória pronta</span>
+</div>
+
+<div class="workspace">
+  <aside>
+    <h3>Instrumentos da Orquestra</h3>
+    <div id="instList"></div>
+    <div class="field">
+      <label>Adicionar Instrumento</label>
+      <select id="newInstSelect">
+        <option value="Saxofone Alto (Mi♭)|treble|9">Saxofone Alto (Mi♭)</option>
+        <option value="Saxofone Tenor (Si♭)|treble|14">Saxofone Tenor (Si♭)</option>
+        <option value="Saxofone Soprano (Si♭)|treble|2">Saxofone Soprano (Si♭)</option>
+        <option value="Saxofone Barítono (Mi♭)|treble|21">Saxofone Barítono (Mi♭)</option>
+        <option value="Flauta Transversal|treble|0">Flauta Transversal (Dó)</option>
+        <option value="Clarinete (Si♭)|treble|2">Clarinete (Si♭)</option>
+        <option value="Trompete (Si♭)|treble|2">Trompete (Si♭)</option>
+        <option value="Trompa (Fá)|treble|7">Trompa (Fá)</option>
+        <option value="Trombone|bass|0">Trombone (Clave de Fá)</option>
+        <option value="Violino I|treble|0">Violino I</option>
+        <option value="Violoncelo|bass|0">Violoncelo</option>
+        <option value="Piano / Teclado|treble|0">Piano / Teclado</option>
+      </select>
+      <button class="primary" onclick="adicionarInstrumento()">+ Adicionar à Grade</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="sheet-paper">
+      <div class="sheet-header">
+        <input class="sheet-title-input" id="scoreTitle" value="Serenata para Maiza" />
+        <div class="sheet-meta">
+          <span>Arranjo: <strong>Maiza Dos Santos Leão</strong></span>
+          <span>Andamento: ♩ = <strong id="metaBpm">104</strong> BPM</span>
+          <span>Estúdio <strong>Iza</strong></span>
+        </div>
+      </div>
+      <div id="stavesContainer"></div>
+    </div>
+  </main>
+</div>
+
+<div class="piano-dock">
+  <div style="display:flex; gap:10px; align-items:center; font-size:12px;">
+    <strong>Piano Virtual:</strong>
+    <select id="octaveSelect" onchange="buildPiano()">
+      <option value="3">C3 – B4</option>
+      <option value="4" selected>C4 – B5 (Central)</option>
+      <option value="5">C5 – B6</option>
+    </select>
+  </div>
+  <div class="piano-keys" id="pianoKeys"></div>
+</div>
+
+<div class="modal-backdrop" id="modalTranscricao">
+  <div class="modal">
+    <h2>🎬 Transcrever YouTube, Áudio ou Microfone</h2>
+    <div class="field">
+      <label>Instrumento de Destino</label>
+      <select id="transcInstIndex"></select>
+    </div>
+    <div class="field">
+      <label>Link do YouTube</label>
+      <div style="display:flex; gap:8px;">
+        <input type="text" id="ytUrlInput" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;" />
+        <button class="primary" onclick="transcreverYoutube()">YouTube</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Arquivo de Áudio (MP3, WAV, OGG, M4A)</label>
+      <div style="display:flex; gap:8px;">
+        <input type="file" id="audioFileInput" accept="audio/*" style="flex:1;" />
+        <button class="gold" onclick="transcreverArquivo()">Analisar</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>Gravar pelo Microfone</label>
+      <div style="display:flex; gap:8px;">
+        <button id="btnRec" onclick="alternarGravacao()">🎙️ Iniciar Gravação</button>
+      </div>
+    </div>
+    <div id="transcStatus" style="font-size:13px; font-weight:600; color:var(--gold);"></div>
+    <div style="display:flex; justify-content:flex-end;">
+      <button onclick="fecharModal('modalTranscricao')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBanco">
+  <div class="modal">
+    <h2>📂 Composições Salvas</h2>
+    <div id="listaBancoContainer" style="display:flex; flex-direction:column; gap:8px; max-height:320px; overflow-y:auto;"></div>
+    <div style="display:flex; justify-content:space-between;">
+      <button class="gold" onclick="novaComposicao()">+ Nova Partitura</button>
+      <button onclick="fecharModal('modalBanco')">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const DIATONIC_MAP = { C:0, D:1, E:2, F:3, G:4, A:5, B:6 };
+const REV_DIATONIC = ["C","D","E","F","G","A","B"];
+
+let state = {
+  dbId: null, titulo: "Serenata para Maiza", compositor: "Maiza Dos Santos Leão",
+  bpm: 104, transposedView: true, selectedInst: 0, selectedNoteIdx: null,
+  currentDur: "q", dotted: false,
+  instruments: [
+    {
+      name: "Saxofone Alto (Mi♭)", clef: "treble", transpose: 9, muted: false, solo: false,
+      notes: [
+        { midi: 64, step: "E", octave: 4, duration: "q", dotted: false, isRest: false, chord: "Am", lyric: "Mai-" },
+        { midi: 67, step: "G", octave: 4, duration: "q", dotted: false, isRest: false, chord: "", lyric: "za," },
+        { midi: 69, step: "A", octave: 4, duration: "h", dotted: false, isRest: false, chord: "F", lyric: "luz" },
+        { midi: 71, step: "B", octave: 4, duration: "q", dotted: false, isRest: false, chord: "G", lyric: "da" },
+        { midi: 72, step: "C", octave: 5, duration: "q", dotted: false, isRest: false, chord: "C", lyric: "or-" },
+        { midi: 71, step: "B", octave: 4, duration: "q", dotted: false, isRest: false, chord: "", lyric: "ques-" },
+        { midi: 69, step: "A", octave: 4, duration: "q", dotted: false, isRest: false, chord: "Am", lyric: "tra" }
+      ]
+    },
+    {
+      name: "Violino I", clef: "treble", transpose: 0, muted: false, solo: false,
+      notes: [
+        { midi: 60, step: "C", octave: 4, duration: "h", dotted: false, isRest: false, chord: "", lyric: "" },
+        { midi: 65, step: "F", octave: 4, duration: "h", dotted: false, isRest: false, chord: "", lyric: "" },
+        { midi: 67, step: "G", octave: 4, duration: "h", dotted: false, isRest: false, chord: "", lyric: "" },
+        { midi: 69, step: "A", octave: 4, duration: "h", dotted: false, isRest: false, chord: "", lyric: "" }
+      ]
+    }
+  ]
+};
+
+function midiToNote(midi) {
+  midi = Math.max(36, Math.min(96, midi));
+  return { midi, step: NOTE_NAMES[midi % 12], octave: Math.floor(midi / 12) - 1 };
+}
+function getDiatonicIndex(step, octave) { return octave * 7 + DIATONIC_MAP[step.replace("#", "")]; }
+
+function renderSidebar() {
+  const list = document.getElementById("instList");
+  const filter = document.getElementById("viewFilter");
+  const cur = filter.value;
+  list.innerHTML = "";
+  filter.innerHTML = `<option value="all">Grade Completa</option>`;
+  state.instruments.forEach((inst, idx) => {
+    const opt = document.createElement("option");
+    opt.value = idx; opt.textContent = `Parte: ${inst.name}`;
+    filter.appendChild(opt);
+    const card = document.createElement("div");
+    card.className = "inst-card" + (state.selectedInst === idx ? " selected" : "");
+    card.onclick = () => { state.selectedInst = idx; renderAll(); };
+    card.innerHTML = `
+      <div class="inst-top"><span>${inst.name}</span>
+        <div class="mini-btns">
+          <button onclick="event.stopPropagation(); toggleMute(${idx})">M</button>
+          <button onclick="event.stopPropagation(); toggleSolo(${idx})">S</button>
+          ${state.instruments.length > 1 ? `<button onclick="event.stopPropagation(); removerInst(${idx})">✕</button>` : ''}
+        </div>
+      </div>
+      <div class="inst-sub"><span>Clave: ${inst.clef === 'treble' ? 'Sol' : 'Fá'}</span><span>Transp.: ${inst.transpose > 0 ? '+' + inst.transpose + ' st' : 'Dó'}</span></div>`;
+    list.appendChild(card);
+  });
+  filter.value = cur;
+}
+
+function renderScore() {
+  document.getElementById("metaBpm").textContent = state.bpm;
+  document.getElementById("bpmInput").value = state.bpm;
+  const container = document.getElementById("stavesContainer");
+  const filterVal = document.getElementById("viewFilter").value;
+  container.innerHTML = "";
+
+  state.instruments.forEach((inst, instIdx) => {
+    if (filterVal !== "all" && Number(filterVal) !== instIdx) return;
+    const block = document.createElement("div");
+    block.className = "staff-block";
+    block.innerHTML = `<div class="staff-label"><span>${inst.name}</span><span style="font-weight:400;color:#5C677D;font-size:12px;">${state.transposedView && inst.transpose !== 0 ? 'Transposto (+' + inst.transpose + ' st)' : 'Tom Real'}</span></div>`;
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("class", "score-svg");
+    const width = Math.max(880, 140 + inst.notes.length * 46);
+    svg.setAttribute("viewBox", `0 0 ${width} 155`);
+    const topY = 48, stepPx = 5;
+
+    for (let l = 0; l < 5; l++) {
+      const line = document.createElementNS(svgNS, "line");
+      line.setAttribute("x1", 12); line.setAttribute("x2", width - 12);
+      line.setAttribute("y1", topY + l * 10); line.setAttribute("y2", topY + l * 10);
+      line.setAttribute("stroke", "#1B263B"); line.setAttribute("stroke-width", "1.1");
+      svg.appendChild(line);
+    }
+
+    const clef = document.createElementNS(svgNS, "text");
+    clef.setAttribute("x", 20); clef.setAttribute("y", inst.clef === "treble" ? 84 : 78);
+    clef.setAttribute("font-size", inst.clef === "treble" ? "44" : "36");
+    clef.textContent = inst.clef === "treble" ? "𝄞" : "𝄢";
+    svg.appendChild(clef);
+
+    const topLineDiatonic = inst.clef === "treble" ? 38 : 26;
+    let beatCount = 0;
+    const durBeats = { w: 4, h: 2, q: 1, "8": 0.5, "16": 0.25 };
+
+    inst.notes.forEach((n, nIdx) => {
+      const x = 95 + nIdx * 44;
+      const dispObj = midiToNote(state.transposedView ? n.midi : (n.midi - inst.transpose));
+      const y = topY + (topLineDiatonic - getDiatonicIndex(dispObj.step, dispObj.octave)) * stepPx;
+
+      if (n.chord) {
+        const ch = document.createElementNS(svgNS, "text");
+        ch.setAttribute("x", x - 6); ch.setAttribute("y", 22); ch.setAttribute("font-size", "13");
+        ch.setAttribute("font-weight", "700"); ch.setAttribute("fill", "#B8860B"); ch.textContent = n.chord;
+        svg.appendChild(ch);
+      }
+
+      if (n.isRest) {
+        const rest = document.createElementNS(svgNS, "text");
+        rest.setAttribute("x", x - 5); rest.setAttribute("y", 74); rest.setAttribute("font-size", "24");
+        rest.textContent = n.duration === "q" ? "𝄽" : "𝄾";
+        svg.appendChild(rest);
+      } else {
+        for (let ly = topY - 10; ly >= y; ly -= 10) {
+          const led = document.createElementNS(svgNS, "line");
+          led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 11); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
+          led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
+        }
+        for (let ly = topY + 50; ly <= y; ly += 10) {
+          const led = document.createElementNS(svgNS, "line");
+          led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 11); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
+          led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
+        }
+        if (dispObj.step.includes("#")) {
+          const acc = document.createElementNS(svgNS, "text");
+          acc.setAttribute("x", x - 16); acc.setAttribute("y", y + 4); acc.setAttribute("font-size", "14"); acc.textContent = "♯";
+          svg.appendChild(acc);
+        }
+        const isSel = state.selectedInst === instIdx && state.selectedNoteIdx === nIdx;
+        const head = document.createElementNS(svgNS, "ellipse");
+        head.setAttribute("cx", x); head.setAttribute("cy", y); head.setAttribute("rx", 6.2); head.setAttribute("ry", 4.5);
+        head.setAttribute("transform", `rotate(-18 ${x} ${y})`);
+        const hollow = n.duration === "w" || n.duration === "h";
+        head.setAttribute("fill", hollow ? "#FFFFFF" : (isSel ? "#B8860B" : "#1B263B"));
+        head.setAttribute("stroke", isSel ? "#B8860B" : "#1B263B"); head.setAttribute("stroke-width", "1.6");
+        head.onclick = (e) => { e.stopPropagation(); state.selectedInst = instIdx; state.selectedNoteIdx = nIdx; playTone(n.midi, 0.35, inst.transpose); renderAll(); };
+        svg.appendChild(head);
+
+        if (n.duration !== "w") {
+          const stem = document.createElementNS(svgNS, "line");
+          const stemUp = y >= 68;
+          stem.setAttribute("x1", stemUp ? x + 5.5 : x - 5.5); stem.setAttribute("x2", stemUp ? x + 5.5 : x - 5.5);
+          stem.setAttribute("y1", y); stem.setAttribute("y2", stemUp ? y - 28 : y + 28);
+          stem.setAttribute("stroke", isSel ? "#B8860B" : "#1B263B"); stem.setAttribute("stroke-width", "1.4");
+          svg.appendChild(stem);
+        }
+      }
+
+      if (n.lyric) {
+        const lyr = document.createElementNS(svgNS, "text");
+        lyr.setAttribute("x", x - 8); lyr.setAttribute("y", 132); lyr.setAttribute("font-size", "12"); lyr.textContent = n.lyric;
+        svg.appendChild(lyr);
+      }
+
+      beatCount += durBeats[n.duration] || 1;
+      if (beatCount >= 4) {
+        beatCount = 0;
+        const bar = document.createElementNS(svgNS, "line");
+        bar.setAttribute("x1", x + 22); bar.setAttribute("x2", x + 22); bar.setAttribute("y1", topY); bar.setAttribute("y2", topY + 40);
+        bar.setAttribute("stroke", "#1B263B"); svg.appendChild(bar);
+      }
+    });
+
+    svg.onclick = (e) => {
+      const rect = svg.getBoundingClientRect();
+      const clickY = (e.clientY - rect.top) * (155 / rect.height);
+      const targetDiatonic = topLineDiatonic - Math.round((clickY - topY) / stepPx);
+      const octave = Math.floor(targetDiatonic / 7);
+      const stepName = REV_DIATONIC[((targetDiatonic % 7) + 7) % 7];
+      let midi = (octave + 1) * 12 + { C:0, D:2, E:4, F:5, G:7, A:9, B:11 }[stepName];
+      if (!state.transposedView) midi += inst.transpose;
+      state.selectedInst = instIdx;
+      inserirNotaMidi(midi);
+    };
+
+    block.appendChild(svg);
+    container.appendChild(block);
+  });
+}
+
+function inserirNotaMidi(midi) {
+  const inst = state.instruments[state.selectedInst];
+  inst.notes.push({ ...midiToNote(midi), duration: state.currentDur, dotted: state.dotted, isRest: false, chord: "", lyric: "" });
+  state.selectedNoteIdx = inst.notes.length - 1;
+  playTone(midi, 0.35, inst.transpose);
+  renderAll();
+}
+function inserirPausa() { state.instruments[state.selectedInst].notes.push({ midi: 71, step: "B", octave: 4, duration: state.currentDur, dotted: state.dotted, isRest: true, chord: "", lyric: "" }); renderAll(); }
+function removerUltimaNota() {
+  const inst = state.instruments[state.selectedInst];
+  if (state.selectedNoteIdx !== null && inst.notes[state.selectedNoteIdx]) { inst.notes.splice(state.selectedNoteIdx, 1); state.selectedNoteIdx = null; }
+  else inst.notes.pop();
+  renderAll();
+}
+function setDur(d) { state.currentDur = d; document.querySelectorAll(".dur-btn").forEach(b => b.classList.toggle("active", b.dataset.dur === d)); }
+function toggleDot() { state.dotted = !state.dotted; document.getElementById("btnDot").classList.toggle("active", state.dotted); }
+function toggleTransposedView() {
+  state.transposedView = !state.transposedView;
+  document.getElementById("btnTransposeMode").textContent = state.transposedView ? "🎼 Modo: Partes Transpostas" : "🎼 Modo: Tom Real";
+  renderScore();
+}
+function adicionarInstrumento() {
+  const [name, clef, transp] = document.getElementById("newInstSelect").value.split("|");
+  state.instruments.push({ name, clef, transpose: Number(transp), muted: false, solo: false, notes: [] });
+  state.selectedInst = state.instruments.length - 1;
+  renderAll();
+}
+function removerInst(idx) { state.instruments.splice(idx, 1); state.selectedInst = 0; renderAll(); }
+function toggleMute(idx) { state.instruments[idx].muted = !state.instruments[idx].muted; }
+function toggleSolo(idx) { state.instruments[idx].solo = !state.instruments[idx].solo; }
+function editarCifraSelecionada() {
+  const inst = state.instruments[state.selectedInst];
+  const idx = state.selectedNoteIdx ?? inst.notes.length - 1;
+  if (idx < 0) return;
+  const val = prompt("Cifra:", inst.notes[idx].chord || "");
+  if (val !== null) { inst.notes[idx].chord = val; renderScore(); }
+}
+function editarLetraSelecionada() {
+  const inst = state.instruments[state.selectedInst];
+  const idx = state.selectedNoteIdx ?? inst.notes.length - 1;
+  if (idx < 0) return;
+  const val = prompt("Letra / sílaba:", inst.notes[idx].lyric || "");
+  if (val !== null) { inst.notes[idx].lyric = val; renderScore(); }
+}
+
+let audioCtx = null, playTimers = [];
+function playTone(midi, durationSec = 0.4, instTranspose = 0) {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const freq = 440 * Math.pow(2, ((midi - instTranspose) - 69) / 12);
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = "triangle"; osc.frequency.value = freq;
+  gain.gain.setValueAtTime(0.16, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationSec);
+  osc.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(); osc.stop(audioCtx.currentTime + durationSec);
+}
+function togglePlay() {
+  stopPlay();
+  const durFactor = { w: 4, h: 2, q: 1, "8": 0.5, "16": 0.25 }, beatSec = 60 / state.bpm;
+  const anySolo = state.instruments.some(i => i.solo);
+  state.instruments.forEach(inst => {
+    if (inst.muted || (anySolo && !inst.solo)) return;
+    let tOff = 0;
+    inst.notes.forEach(n => {
+      const sec = (durFactor[n.duration] || 1) * beatSec * (n.dotted ? 1.5 : 1);
+      if (!n.isRest) playTimers.push(setTimeout(() => playTone(n.midi, sec * 0.92, inst.transpose), tOff * 1000));
+      tOff += sec;
+    });
+  });
+}
+function stopPlay() { playTimers.forEach(clearTimeout); playTimers = []; }
+
+function buildPiano() {
+  const baseOct = Number(document.getElementById("octaveSelect").value);
+  const container = document.getElementById("pianoKeys");
+  container.innerHTML = "";
+  const whiteNotes = [0, 2, 4, 5, 7, 9, 11], blackOffsets = { 1: 26, 3: 64, 6: 140, 8: 178, 10: 216 };
+  for (let oct = baseOct; oct <= baseOct + 1; oct++) {
+    for (let s = 0; s < 12; s++) {
+      const midi = (oct + 1) * 12 + s, name = NOTE_NAMES[s];
+      const key = document.createElement("div");
+      if (whiteNotes.includes(s)) {
+        key.className = "key-white"; key.textContent = `${name}${oct}`;
+      } else {
+        key.className = "key-black"; key.style.left = `${(oct - baseOct) * 266 + blackOffsets[s]}px`; key.textContent = name;
+      }
+      key.onclick = () => inserirNotaMidi(midi);
+      container.appendChild(key);
+    }
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); editarCifraSelecionada(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "l") { e.preventDefault(); editarLetraSelecionada(); return; }
+  const keyMap = { c: 60, d: 62, e: 64, f: 65, g: 67, a: 69, b: 71 }, k = e.key.toLowerCase();
+  if (keyMap[k]) inserirNotaMidi(keyMap[k] + (e.shiftKey ? 1 : 0));
+  else if (["1","2","3","4","5"].includes(k)) setDur({ "1":"w", "2":"h", "3":"q", "4":"8", "5":"16" }[k]);
+  else if (k === "r") inserirPausa();
+  else if (e.key === "Backspace") removerUltimaNota();
+});
+
+async function salvarNoBanco() {
+  state.titulo = document.getElementById("scoreTitle").value || "Sem título";
+  const res = await fetch("/api/composicoes", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: state.dbId, titulo: state.titulo, compositor: state.compositor, bpm: state.bpm, compasso: "4/4", dados_json: JSON.stringify(state) })
+  });
+  const data = await res.json();
+  if (data.id) { state.dbId = data.id; document.getElementById("dbStatus").textContent = `✓ Salvo (#${data.id})`; }
+}
+
+async function abrirListaBanco() {
+  const res = await fetch("/api/composicoes");
+  const lista = await res.json();
+  const box = document.getElementById("listaBancoContainer");
+  box.innerHTML = lista.length ? "" : "<p style='font-size:13px;'>Nenhuma partitura salva ainda.</p>";
+  lista.forEach(item => {
+    const row = document.createElement("div");
+    row.className = "db-item";
+    row.innerHTML = `<div><strong>${item.titulo}</strong><br><small>${item.bpm} BPM • ${item.atualizado_em}</small></div>
+      <div style="display:flex;gap:6px;"><button class="primary" onclick='carregarComposicao(${JSON.stringify(item.dados_json)}, ${item.id})'>Abrir</button><button onclick="excluirComposicao(${item.id})">🗑️</button></div>`;
+    box.appendChild(row);
+  });
+  abrirModal("modalBanco");
+}
+
+function carregarComposicao(jsonStr, id) { state = JSON.parse(jsonStr); state.dbId = id; document.getElementById("scoreTitle").value = state.titulo; fecharModal("modalBanco"); renderAll(); }
+async function excluirComposicao(id) { await fetch(`/api/composicoes/${id}`, { method: "DELETE" }); abrirListaBanco(); }
+function novaComposicao() { state.dbId = null; state.titulo = "Nova Composição"; document.getElementById("scoreTitle").value = state.titulo; state.instruments.forEach(i => i.notes = []); fecharModal("modalBanco"); renderAll(); }
+
+async function transcreverYoutube() {
+  const url = document.getElementById("ytUrlInput").value.trim();
+  if (!url) return;
+  const instIdx = Number(document.getElementById("transcInstIndex").value);
+  const status = document.getElementById("transcStatus");
+  status.textContent = "⏳ Processando link do YouTube...";
+  const form = new FormData();
+  form.append("url", url); form.append("transposicao", state.instruments[instIdx].transpose);
+  const res = await fetch("/api/transcrever-youtube", { method: "POST", body: form });
+  const data = await res.json();
+  if (!res.ok) { status.textContent = "❌ " + (data.detail || "Falha"); return; }
+  aplicarTranscricao(instIdx, data);
+  status.textContent = `✅ ${data.eventos.length} eventos transcritos.`;
+}
+
+async function transcreverArquivo() {
+  const f = document.getElementById("audioFileInput").files[0];
+  if (!f) return;
+  await enviarBlobAudio(f, f.name);
+}
+
+let mediaRecorder = null, chunks = [];
+async function alternarGravacao() {
+  const btn = document.getElementById("btnRec");
+  if (!mediaRecorder || mediaRecorder.state === "inactive") {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    chunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => chunks.push(e.data);
+    mediaRecorder.onstop = async () => {
+      const blob = new Blob(chunks, { type: "audio/webm" });
+      await enviarBlobAudio(blob, "gravacao_microfone.webm");
+      stream.getTracks().forEach(t => t.stop());
+    };
+    mediaRecorder.start();
+    btn.textContent = "⏹ Parar Gravação";
+  } else {
+    mediaRecorder.stop();
+    btn.textContent = "🎙️ Iniciar Gravação";
+  }
+}
+
+async function enviarBlobAudio(blob, nomeArquivo) {
+  const instIdx = Number(document.getElementById("transcInstIndex").value);
+  const status = document.getElementById("transcStatus");
+  status.textContent = "⏳ Analisando áudio...";
+  const form = new FormData();
+  form.append("arquivo", blob, nomeArquivo);
+  form.append("transposicao", state.instruments[instIdx].transpose);
+  const res = await fetch("/api/transcrever-arquivo", { method: "POST", body: form });
+  const data = await res.json();
+  if (!res.ok) { status.textContent = "❌ " + (data.detail || "Falha"); return; }
+  aplicarTranscricao(instIdx, data);
+  status.textContent = `✅ ${data.eventos.length} eventos transcritos.`;
+}
+
+function aplicarTranscricao(instIdx, data) {
+  state.bpm = data.bpm || state.bpm;
+  if (data.titulo) { state.titulo = data.titulo; document.getElementById("scoreTitle").value = state.titulo; }
+  state.instruments[instIdx].notes = data.eventos.map(ev => ({ ...ev, chord: "", lyric: "" }));
+  state.selectedInst = instIdx;
+  renderAll();
+}
+
+function abrirModal(id) {
+  if (id === "modalTranscricao") {
+    const sel = document.getElementById("transcInstIndex");
+    sel.innerHTML = "";
+    state.instruments.forEach((inst, i) => {
+      const o = document.createElement("option"); o.value = i; o.textContent = inst.name; sel.appendChild(o);
+    });
+    document.getElementById("transcStatus").textContent = "";
+  }
+  document.getElementById(id).classList.add("open");
+}
+function fecharModal(id) { document.getElementById(id).classList.remove("open"); }
+
+function exportarPNG() {
+  const svg = document.querySelector("#stavesContainer svg");
+  if (!svg) return;
+  const xml = new XMLSerializer().serializeToString(svg);
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas");
+    c.width = img.width * 2; c.height = img.height * 2;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const a = document.createElement("a");
+    a.download = `Iza_${document.getElementById("scoreTitle").value.replace(/\s+/g, "_")}.png`;
+    a.href = c.toDataURL("image/png"); a.click();
+  };
+  img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(xml)));
+}
+
+function renderAll() { renderSidebar(); renderScore(); }
+buildPiano(); renderAll();
+</script>
+</body>
+</html>
