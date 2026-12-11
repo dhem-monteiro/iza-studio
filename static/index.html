@@ -764,7 +764,7 @@ function importarMusicXML(event) {
         novasPartes.push({ name: nome, clef, transpose, family: detectFamily({ name: nome }), muted: false, solo: false, notes });
       });
       if (novasPartes.length > 0) {
-        state.dbId = null; state.titulo = workTitle; document.getElementById("scoreTitle").value = workTitle;
+        state.dbId = null; state.titulo = workTitle; document.getElementById("scoreTitle").value = state.titulo;
         state.instruments = novasPartes; state.selectedInst = 0; state.selectedNoteIdx = null;
         buildPiano(); renderAll(); document.getElementById("dbStatus").textContent = "✓ MusicXML importado";
       }
@@ -851,3 +851,254 @@ function importarMIDI(event) {
           rawNotes.sort((a, b) => a.start - b.start);
           const quantizeTicks = (tk) => {
             const r = tk / tpq;
+            if (r >= 3.2) return { duration: "w", dotted: false }; if (r >= 2.5) return { duration: "h", dotted: true };
+            if (r >= 1.7) return { duration: "h", dotted: false }; if (r >= 1.3) return { duration: "q", dotted: true };
+            if (r >= 0.8) return { duration: "q", dotted: false }; if (r >= 0.4) return { duration: "8", dotted: false };
+            return { duration: "16", dotted: false };
+          };
+          novasPartes.push({ name: trackName, clef: "treble", transpose: 0, family: detectFamily({ name: trackName }), muted: false, solo: false, notes: rawNotes.slice(0, 128).map(rn => ({ ...midiToNote(rn.midi, state.keySig < 0), ...quantizeTicks(rn.dur), isRest: false, chord: "", lyric: "", dynamic: "", artic: "" })) });
+        }
+      }
+      if (novasPartes.length > 0) {
+        state.dbId = null; state.titulo = file.name.replace(/\.(mid|midi)$/i, ""); document.getElementById("scoreTitle").value = state.titulo;
+        state.instruments = novasPartes; state.selectedInst = 0; state.selectedNoteIdx = null;
+        renderAll(); document.getElementById("dbStatus").textContent = "✓ MIDI importado";
+      }
+    } catch (err) { alert("Erro ao ler MIDI: " + err.message); }
+    event.target.value = "";
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// Áudio + Loop + Metrônomo
+let audioCtx = null, playTimers = [], loopTimer = null, isPlaying = false;
+
+function playTone(midi, durationSec = 0.4, instTranspose = 0, family = "piano", dynamic = "mf", artic = "") {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const now = audioCtx.currentTime;
+  const freq = 440 * Math.pow(2, ((midi - instTranspose) - 69) / 12);
+  let dynGain = ({ pp: 0.06, p: 0.1, mp: 0.14, mf: 0.18, f: 0.24, ff: 0.3 })[dynamic] || 0.18;
+  if (artic === "accent") dynGain = Math.min(0.36, dynGain * 1.25);
+  const actualDur = artic === "staccato" ? Math.max(0.08, durationSec * 0.45) : durationSec;
+
+  const osc = audioCtx.createOscillator(), filter = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
+  if (family === "reed" || family === "brass") { osc.type = "sawtooth"; filter.type = "lowpass"; filter.frequency.setValueAtTime(family === "reed" ? 1350 : 1900, now); }
+  else if (family === "strings") { osc.type = "sawtooth"; filter.type = "lowpass"; filter.frequency.setValueAtTime(1100, now); }
+  else if (family === "woodwind") { osc.type = "sine"; filter.type = "lowpass"; filter.frequency.setValueAtTime(2400, now); }
+  else { osc.type = "triangle"; filter.type = "lowpass"; filter.frequency.setValueAtTime(2800, now); }
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(dynGain, now + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + actualDur);
+  osc.frequency.value = freq;
+  osc.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + actualDur);
+}
+
+function playClick(accent = false) {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = "sine"; osc.frequency.value = accent ? 1100 : 780;
+  gain.gain.setValueAtTime(0.12, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  osc.connect(gain); gain.connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.05);
+}
+
+function clearPlaybackTimers() {
+  playTimers.forEach(clearTimeout);
+  playTimers = [];
+  if (loopTimer) {
+    clearTimeout(loopTimer);
+    loopTimer = null;
+  }
+}
+
+function scheduleCycle(startIdx) {
+  clearPlaybackTimers();
+  const durFactor = { w: 4, h: 2, q: 1, "8": 0.5, "16": 0.25 };
+  const beatSec = 60 / Math.max(40, state.bpm || 104);
+  const anySolo = state.instruments.some(i => i.solo);
+  let maxDurationSec = 0;
+
+  state.instruments.forEach((inst, instIdx) => {
+    if (inst.muted || (anySolo && !inst.solo)) return;
+    let tOff = 0;
+    let currentDyn = "mf";
+    const fam = detectFamily(inst);
+
+    inst.notes.forEach((n, nIdx) => {
+      if (n.dynamic) currentDyn = n.dynamic;
+      const sec = (durFactor[n.duration] || 1) * beatSec * (n.dotted ? 1.5 : 1);
+      if (nIdx >= startIdx) {
+        if (!n.isRest) {
+          const capturedDyn = currentDyn;
+          playTimers.push(setTimeout(() => {
+            if (!isPlaying) return;
+            state.selectedInst = instIdx;
+            state.selectedNoteIdx = nIdx;
+            renderScore();
+            playTone(n.midi, sec * 0.92, inst.transpose, fam, capturedDyn, n.artic);
+          }, tOff * 1000));
+        }
+        tOff += sec;
+      }
+    });
+
+    if (tOff > maxDurationSec) maxDurationSec = tOff;
+  });
+
+  if (state.metronome && maxDurationSec > 0) {
+    const cap = getMeasuresCapacity();
+    const totalBeats = Math.ceil(maxDurationSec / beatSec);
+    for (let b = 0; b < totalBeats; b++) {
+      playTimers.push(setTimeout(() => {
+        if (isPlaying) playClick(b % cap === 0);
+      }, b * beatSec * 1000));
+    }
+  }
+
+  if (state.loopMode && maxDurationSec > 0) {
+    loopTimer = setTimeout(() => {
+      if (!isPlaying || !state.loopMode) return;
+      state.selectedNoteIdx = startIdx;
+      renderScore();
+      scheduleCycle(startIdx);
+    }, Math.max(120, maxDurationSec * 1000 + 120));
+  } else {
+    playTimers.push(setTimeout(() => {
+      if (!state.loopMode) isPlaying = false;
+    }, maxDurationSec * 1000 + 80));
+  }
+}
+
+function togglePlay() {
+  const startIdx = state.selectedNoteIdx !== null ? state.selectedNoteIdx : 0;
+  isPlaying = true;
+  scheduleCycle(startIdx);
+}
+
+function stopPlay() {
+  isPlaying = false;
+  clearPlaybackTimers();
+  state.selectedNoteIdx = null;
+  renderScore();
+}
+
+function buildPiano() {
+  const baseOct = Number(document.getElementById("octaveSelect").value), container = document.getElementById("pianoKeys");
+  container.innerHTML = "";
+  const names = (state.keySig || 0) < 0 ? FLAT_NAMES : SHARP_NAMES;
+  const whiteNotes = [0, 2, 4, 5, 7, 9, 11], blackOffsets = { 1: 26, 3: 64, 6: 140, 8: 178, 10: 216 };
+  for (let oct = baseOct; oct <= baseOct + 1; oct++) {
+    for (let s = 0; s < 12; s++) {
+      const midi = (oct + 1) * 12 + s, name = names[s], key = document.createElement("div");
+      if (whiteNotes.includes(s)) { key.className = "key-white"; key.textContent = `${name}${oct}`; }
+      else { key.className = "key-black"; key.style.left = `${(oct - baseOct) * 266 + blackOffsets[s]}px`; key.textContent = name; }
+      key.onclick = () => inserirNotaMidi(midi);
+      container.appendChild(key);
+    }
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+  if (e.key === "ArrowUp") { e.preventDefault(); moverTomSelecionado(e.shiftKey ? 12 : 1); return; }
+  if (e.key === "ArrowDown") { e.preventDefault(); moverTomSelecionado(e.shiftKey ? -12 : -1); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "k") { e.preventDefault(); editarCifraSelecionada(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "l") { e.preventDefault(); editarLetraSelecionada(); return; }
+  const keyMap = { c: 60, d: 62, e: 64, f: 65, g: 67, a: 69, b: 71 }, k = e.key.toLowerCase();
+  if (keyMap[k]) inserirNotaMidi(keyMap[k] + (e.shiftKey ? 1 : 0));
+  else if (["1","2","3","4","5"].includes(k)) setDur({ "1":"w", "2":"h", "3":"q", "4":"8", "5":"16" }[k]);
+  else if (k === "r") inserirPausa();
+  else if (e.key === "Backspace") removerUltimaNota();
+});
+
+async function salvarNoBanco() {
+  state.titulo = document.getElementById("scoreTitle").value || "Sem título";
+  const res = await fetch("/api/composicoes", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: state.dbId, titulo: state.titulo, compositor: state.compositor, bpm: state.bpm, compasso: state.timeSig || "4/4", dados_json: JSON.stringify(state) })
+  });
+  const data = await res.json();
+  if (data.id) { state.dbId = data.id; document.getElementById("dbStatus").textContent = `✓ Salvo (#${data.id})`; }
+}
+
+async function abrirListaBanco() {
+  const res = await fetch("/api/composicoes"); const lista = await res.json();
+  const box = document.getElementById("listaBancoContainer");
+  box.innerHTML = lista.length ? "" : "<p style='font-size:13px;'>Nenhuma partitura salva ainda.</p>";
+  lista.forEach(item => {
+    const row = document.createElement("div"); row.className = "db-item";
+    row.innerHTML = `<div><strong>${item.titulo}</strong><br><small>${item.bpm} BPM • ${item.compasso || '4/4'} • ${item.atualizado_em}</small></div>
+      <div style="display:flex;gap:6px;"><button class="primary" onclick='carregarComposicao(${JSON.stringify(item.dados_json)}, ${item.id})'>Abrir</button><button onclick="excluirComposicao(${item.id})">🗑️</button></div>`;
+    box.appendChild(row);
+  });
+  abrirModal("modalBanco");
+}
+
+function carregarComposicao(jsonStr, id) {
+  state = JSON.parse(jsonStr); state.dbId = id;
+  if (state.keySig === undefined) state.keySig = 0; if (!state.timeSig) state.timeSig = "4/4";
+  document.getElementById("scoreTitle").value = state.titulo; fecharModal("modalBanco"); buildPiano(); renderAll();
+}
+async function excluirComposicao(id) { await fetch(`/api/composicoes/${id}`, { method: "DELETE" }); abrirListaBanco(); }
+function novaComposicao() { state.dbId = null; state.titulo = "Nova Composição"; document.getElementById("scoreTitle").value = state.titulo; state.instruments.forEach(i => i.notes = []); fecharModal("modalBanco"); renderAll(); }
+
+async function transcreverYoutube() {
+  const url = document.getElementById("ytUrlInput").value.trim(); if (!url) return;
+  const instIdx = Number(document.getElementById("transcInstIndex").value), status = document.getElementById("transcStatus");
+  status.textContent = "⏳ Processando link do YouTube...";
+  const form = new FormData(); form.append("url", url); form.append("transposicao", state.instruments[instIdx].transpose);
+  const res = await fetch("/api/transcrever-youtube", { method: "POST", body: form }); const data = await res.json();
+  if (!res.ok) { status.textContent = "❌ " + (data.detail || "Falha"); return; }
+  aplicarTranscricao(instIdx, data); status.textContent = `✅ ${data.eventos.length} eventos transcritos.`;
+}
+async function transcreverArquivo() { const f = document.getElementById("audioFileInput").files[0]; if (f) await enviarBlobAudio(f, f.name); }
+let mediaRecorder = null, chunks = [];
+async function alternarGravacao() {
+  const btn = document.getElementById("btnRec");
+  if (!mediaRecorder || mediaRecorder.state === "inactive") {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); chunks = [];
+    mediaRecorder = new MediaRecorder(stream); mediaRecorder.ondataavailable = e => chunks.push(e.data);
+    mediaRecorder.onstop = async () => { await enviarBlobAudio(new Blob(chunks, { type: "audio/webm" }), "gravacao_microfone.webm"); stream.getTracks().forEach(t => t.stop()); };
+    mediaRecorder.start(); btn.textContent = "⏹ Parar Gravação";
+  } else { mediaRecorder.stop(); btn.textContent = "🎙️ Iniciar Gravação"; }
+}
+async function enviarBlobAudio(blob, nomeArquivo) {
+  const instIdx = Number(document.getElementById("transcInstIndex").value), status = document.getElementById("transcStatus");
+  status.textContent = "⏳ Analisando áudio...";
+  const form = new FormData(); form.append("arquivo", blob, nomeArquivo); form.append("transposicao", state.instruments[instIdx].transpose);
+  const res = await fetch("/api/transcrever-arquivo", { method: "POST", body: form }); const data = await res.json();
+  if (!res.ok) { status.textContent = "❌ " + (data.detail || "Falha"); return; }
+  aplicarTranscricao(instIdx, data); status.textContent = `✅ ${data.eventos.length} eventos transcritos.`;
+}
+function aplicarTranscricao(instIdx, data) {
+  state.bpm = data.bpm || state.bpm;
+  if (data.titulo) { state.titulo = data.titulo; document.getElementById("scoreTitle").value = state.titulo; }
+  state.instruments[instIdx].notes = data.eventos.map(ev => ({ ...ev, chord: "", lyric: "", dynamic: "", artic: "" }));
+  state.selectedInst = instIdx; renderAll();
+}
+function abrirModal(id) {
+  if (id === "modalTranscricao") {
+    const sel = document.getElementById("transcInstIndex"); sel.innerHTML = "";
+    state.instruments.forEach((inst, i) => { const o = document.createElement("option"); o.value = i; o.textContent = inst.name; sel.appendChild(o); });
+    document.getElementById("transcStatus").textContent = "";
+  }
+  document.getElementById(id).classList.add("open");
+}
+function fecharModal(id) { document.getElementById(id).classList.remove("open"); }
+function exportarPNG() {
+  const svg = document.querySelector("#stavesContainer svg"); if (!svg) return;
+  const xml = new XMLSerializer().serializeToString(svg), img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = img.width * 2; c.height = img.height * 2;
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+    const a = document.createElement("a"); a.download = `Iza_${document.getElementById("scoreTitle").value.replace(/\s+/g, "_")}.png`; a.href = c.toDataURL("image/png"); a.click();
+  };
+  img.src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(xml)));
+}
+
+function renderAll() { renderSidebar(); renderScore(); }
+buildPiano(); renderAll();
+</script>
+</body>
+</html>
