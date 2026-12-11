@@ -124,17 +124,26 @@
       <option value="6:4">6 (Sextina)</option>
     </select>
     <button onclick="inserirPausa()">𝄽 Pausa (R)</button>
+  </div>
+
+  <div class="group">
+    <span style="font-size:12px;font-weight:700;">Polifonia:</span>
+    <button id="btnChordMode" onclick="toggleChordMode()" title="Empilha notas simultâneas no acorde selecionado (Atalho M ou Shift+Clique)">🎹 Acorde: Off</button>
+    <button id="btnVoice1" class="active" onclick="setActiveVoice(1)" title="Editar Voz 1 (Hastes para cima em polifonia - Atalho V)">🗣️ Voz 1</button>
+    <button id="btnVoice2" onclick="setActiveVoice(2)" title="Editar Voz 2 (Hastes para baixo em polifonia - Atalho V)">🗣️ Voz 2</button>
     <button id="btnInsertMode" onclick="toggleInsertMode()" title="Define se novas notas/pausas entram no final ou após a nota selecionada">➕ Inserir: No Final</button>
   </div>
+
   <div class="group">
     <span style="font-size:12px;font-weight:700;">Compassos:</span>
     <button class="gold" onclick="adicionarCompassos(1)">+1</button>
     <button class="gold" onclick="adicionarCompassos(4)">+4</button>
-    <button id="btnPickup" onclick="togglePickup()" title="Define o 1º compasso como anacruse (compasso inicial incompleto)">🎵 Anacruse</button>
+    <button id="btnPickup" onclick="togglePickup()" title="Define o 1º compasso como anacruse">🎵 Anacruse</button>
     <button onclick="inserirMudancaCompasso()" title="Altera a fórmula de compasso a partir do compasso selecionado">⏱️ Mudar Compasso</button>
     <button onclick="completarCompassosComPausas()" title="Preenche com pausas os ticks faltantes nos compassos incompletos">🪄 Completar Pausas</button>
     <button class="gold" onclick="analisarHarmonia()" title="Identifica os acordes simultâneos da grade e escreve as cifras">🪄 Cifrar Harmonia</button>
   </div>
+
   <div class="group">
     <span style="font-size:12px;font-weight:700;">Tom:</span>
     <select id="keySigSelect" onchange="pushHistory(); state.keySig = Number(this.value); buildPiano(); renderScore();">
@@ -165,10 +174,12 @@
       <option value="7/8">7/8 (Irregular)</option>
     </select>
   </div>
+
   <div class="group">
     <button id="btnTransposeMode" class="gold" onclick="toggleTransposedView()">🎼 Modo: Partes Transpostas</button>
     <select id="viewFilter" onchange="renderScore()"><option value="all">Grade Completa</option></select>
   </div>
+
   <div class="group">
     <select id="tempoExprSelect" onchange="aplicarExpressaoTempo(this.value)">
       <option value="">Andamento...</option>
@@ -189,7 +200,7 @@
     <button onclick="editarLetraSelecionada()">🎤 Letra</button>
     <button onclick="removerUltimaNota()">⌫</button>
   </div>
-  <span class="status-pill" id="dbStatus">● Relógio 960 TPQ ativo</span>
+  <span class="status-pill" id="dbStatus">● Polifonia &amp; 960 TPQ ativos</span>
 </div>
 
 <div class="workspace">
@@ -199,6 +210,7 @@
     <div class="field">
       <label>Adicionar Instrumento</label>
       <select id="newInstSelect">
+        <option value="Piano / Teclado|treble|0|piano">Piano / Teclado</option>
         <option value="Saxofone Alto (Mi♭)|treble|9|reed">Saxofone Alto (Mi♭)</option>
         <option value="Saxofone Tenor (Si♭)|treble|14|reed">Saxofone Tenor (Si♭)</option>
         <option value="Saxofone Soprano (Si♭)|treble|2|reed">Saxofone Soprano (Si♭)</option>
@@ -210,7 +222,6 @@
         <option value="Trombone|bass|0|brass">Trombone (Clave de Fá)</option>
         <option value="Violino I|treble|0|strings">Violino I</option>
         <option value="Violoncelo|bass|0|strings">Violoncelo</option>
-        <option value="Piano / Teclado|treble|0|piano">Piano / Teclado</option>
       </select>
       <button class="primary" onclick="adicionarInstrumento()">+ Adicionar à Grade</button>
     </div>
@@ -239,7 +250,7 @@
       <option value="4" selected>C4 – B5 (Central)</option>
       <option value="5">C5 – B6</option>
     </select>
-    <span style="color:var(--ink-muted);">Atalhos: <strong>1–7</strong> figura • <strong>T</strong> tercina • <strong>R</strong> pausa • <strong>Ctrl+Z / Ctrl+Y</strong> desfazer/refazer • <strong>↑/↓</strong> altura</span>
+    <span style="color:var(--ink-muted);">Atalhos: <strong>1–7</strong> figura • <strong>M</strong> ou <strong>Shift+Clique</strong> acorde • <strong>V</strong> alternar Voz 1/2 • <strong>T</strong> tercina • <strong>R</strong> pausa</span>
   </div>
   <div class="piano-keys" id="pianoKeys"></div>
 </div>
@@ -290,7 +301,6 @@
 </div>
 
 <script>
-// Relógio inteiro de 960 TPQ (Ticks Per Quarter)
 const TPQ = 960;
 const BASE_TICKS = { w: 3840, h: 1920, q: 960, "8": 480, "16": 240, "32": 120, "64": 60 };
 const DOT_MULTIPLIER = { 0: 1, 1: 1.5, 2: 1.75 };
@@ -335,64 +345,69 @@ function getMeasureCapacityTicks(ts) {
 
 function getBeatGroupIndex(tickInMeasure, ts) {
   const { num, den } = parseTimeSig(ts);
-  if (den === 8 && (num === 6 || num === 9 || num === 12)) {
-    return Math.floor((tickInMeasure + 1) / 1440); // Pulso composto de semínima pontuada
-  }
-  if (num === 5 && den === 4) {
-    return tickInMeasure < 2880 ? 0 : 1; // 3 + 2 semínimas
-  }
+  if (den === 8 && (num === 6 || num === 9 || num === 12)) return Math.floor((tickInMeasure + 1) / 1440);
+  if (num === 5 && den === 4) return tickInMeasure < 2880 ? 0 : 1;
   if (num === 7 && den === 8) {
-    if (tickInMeasure < 960) return 0;   // 2 colcheias
-    if (tickInMeasure < 1920) return 1;  // 2 colcheias
-    return 2;                            // 3 colcheias
+    if (tickInMeasure < 960) return 0;
+    if (tickInMeasure < 1920) return 1;
+    return 2;
   }
-  if (num === 2 && den === 2) {
-    return Math.floor((tickInMeasure + 1) / 1920);
-  }
+  if (num === 2 && den === 2) return Math.floor((tickInMeasure + 1) / 1920);
   return Math.floor((tickInMeasure + 1) / TPQ);
 }
 
-function criarEventoVazio(duration, dots = 0) {
+function criarEventoVazio(duration, dots = 0, voice = 1) {
   const ev = {
     midi: 71, step: "B", octave: 4, duration, dots, dotted: dots > 0,
-    tuplet: null, voice: 1, pitches: [{ midi: 71, step: "B", octave: 4, alter: 0, tie: false }],
+    tuplet: null, voice, pitches: [{ midi: 71, step: "B", octave: 4, alter: 0, tie: false }],
     isRest: true, chord: "", lyric: "", dynamic: "", artic: "", tie: false
   };
   ev.ticks = calcEventTicks(ev);
   return ev;
 }
 
-function criarCompassosVazios(qtd, timeSig = "4/4") {
+function criarCompassosVazios(qtd, timeSig = "4/4", voice = 1) {
   const arr = [];
   for (let m = 0; m < qtd; m++) {
-    if (timeSig === "3/4") {
-      arr.push(criarEventoVazio("h", 1));
-    } else if (timeSig === "2/4") {
-      arr.push(criarEventoVazio("h", 0));
-    } else if (timeSig === "6/8") {
-      arr.push(criarEventoVazio("q", 1), criarEventoVazio("q", 1));
-    } else if (timeSig === "9/8") {
-      arr.push(criarEventoVazio("q", 1), criarEventoVazio("q", 1), criarEventoVazio("q", 1));
-    } else if (timeSig === "12/8") {
-      arr.push(criarEventoVazio("q", 1), criarEventoVazio("q", 1), criarEventoVazio("q", 1), criarEventoVazio("q", 1));
-    } else if (timeSig === "5/4") {
-      arr.push(criarEventoVazio("h", 1), criarEventoVazio("h", 0));
-    } else if (timeSig === "7/8") {
-      arr.push(criarEventoVazio("q", 0), criarEventoVazio("q", 0), criarEventoVazio("q", 1));
-    } else {
-      arr.push(criarEventoVazio("w", 0));
-    }
+    if (timeSig === "3/4") arr.push(criarEventoVazio("h", 1, voice));
+    else if (timeSig === "2/4") arr.push(criarEventoVazio("h", 0, voice));
+    else if (timeSig === "6/8") arr.push(criarEventoVazio("q", 1, voice), criarEventoVazio("q", 1, voice));
+    else if (timeSig === "9/8") arr.push(criarEventoVazio("q", 1, voice), criarEventoVazio("q", 1, voice), criarEventoVazio("q", 1, voice));
+    else if (timeSig === "12/8") arr.push(criarEventoVazio("q", 1, voice), criarEventoVazio("q", 1, voice), criarEventoVazio("q", 1, voice), criarEventoVazio("q", 1, voice));
+    else if (timeSig === "5/4") arr.push(criarEventoVazio("h", 1, voice), criarEventoVazio("h", 0, voice));
+    else if (timeSig === "7/8") arr.push(criarEventoVazio("q", 0, voice), criarEventoVazio("q", 0, voice), criarEventoVazio("q", 1, voice));
+    else arr.push(criarEventoVazio("w", 0, voice));
   }
   return arr;
 }
 
-// Camada de Migração de Schema (Infraestrutura Transversal)
+function normalizePitchObj(p, fallbackTie = false) {
+  const alter = p.alter !== undefined ? p.alter : (p.step && p.step.includes("#") ? 1 : (p.step && p.step.includes("b") ? -1 : 0));
+  return {
+    midi: p.midi ?? 71,
+    step: p.step || "B",
+    octave: p.octave ?? 4,
+    alter,
+    tie: p.tie !== undefined ? Boolean(p.tie) : Boolean(fallbackTie)
+  };
+}
+
+function syncEventRootFromPitches(ev) {
+  if (!ev.pitches || ev.pitches.length === 0) return;
+  ev.pitches.sort((a, b) => a.midi - b.midi);
+  const top = ev.pitches[ev.pitches.length - 1];
+  ev.midi = top.midi;
+  ev.step = top.step;
+  ev.octave = top.octave;
+  ev.tie = ev.pitches.some(p => p.tie);
+}
+
 function migrarEvento(n) {
   const dots = n.dots !== undefined ? n.dots : (n.dotted ? 1 : 0);
-  const alter = n.step && n.step.includes("#") ? 1 : (n.step && n.step.includes("b") ? -1 : 0);
-  const pitches = Array.isArray(n.pitches) && n.pitches.length
-    ? n.pitches
-    : [{ midi: n.midi ?? 71, step: n.step || "B", octave: n.octave ?? 4, alter, tie: Boolean(n.tie) }];
+  const rawPitches = Array.isArray(n.pitches) && n.pitches.length
+    ? n.pitches.map(p => normalizePitchObj(p, n.tie))
+    : [normalizePitchObj({ midi: n.midi ?? 71, step: n.step || "B", octave: n.octave ?? 4 }, n.tie)];
+
   const migrated = {
     midi: n.midi ?? 71,
     step: n.step || "B",
@@ -401,8 +416,8 @@ function migrarEvento(n) {
     dots,
     dotted: dots > 0,
     tuplet: n.tuplet || null,
-    voice: n.voice || 1,
-    pitches,
+    voice: n.voice === 2 ? 2 : 1,
+    pitches: rawPitches,
     isRest: Boolean(n.isRest),
     chord: n.chord || "",
     lyric: n.lyric || "",
@@ -410,6 +425,7 @@ function migrarEvento(n) {
     artic: n.artic || "",
     tie: Boolean(n.tie)
   };
+  if (!migrated.isRest) syncEventRootFromPitches(migrated);
   migrated.ticks = calcEventTicks(migrated);
   return migrated;
 }
@@ -421,6 +437,8 @@ function migrarPartitura(dados) {
   if (!dados.measureTimeSigs) dados.measureTimeSigs = {};
   if (dados.activeDots === undefined) dados.activeDots = 0;
   if (dados.activeTuplet === undefined) dados.activeTuplet = null;
+  if (dados.activeVoice === undefined) dados.activeVoice = 1;
+  if (dados.chordMode === undefined) dados.chordMode = false;
   if (Array.isArray(dados.instruments)) {
     dados.instruments.forEach(inst => {
       inst.notes = (inst.notes || []).map(migrarEvento);
@@ -434,37 +452,65 @@ let state = migrarPartitura({
   bpm: 104, keySig: 0, timeSig: "4/4", pickup: false, measureTimeSigs: {},
   metronome: false, loopMode: false, transposedView: true,
   insertAfterSelected: false, selectedInst: 0, selectedNoteIdx: null,
-  currentDur: "q", activeDots: 0, activeTuplet: null,
+  currentDur: "q", activeDots: 0, activeTuplet: null, activeVoice: 1, chordMode: false,
   instruments: [
     {
       name: "Saxofone Alto (Mi♭)", clef: "treble", transpose: 9, family: "reed", muted: false, solo: false,
       notes: [
-        { midi: 64, step: "E", octave: 4, duration: "q", dots: 0, isRest: false, chord: "Am", lyric: "Mai-", dynamic: "mf", artic: "", tie: false },
-        { midi: 67, step: "G", octave: 4, duration: "q", dots: 0, isRest: false, chord: "", lyric: "za,", dynamic: "", artic: "", tie: false },
-        { midi: 69, step: "A", octave: 4, duration: "q", dots: 0, isRest: false, chord: "F", lyric: "luz", dynamic: "", artic: "", tie: false },
-        { midi: 71, step: "B", octave: 4, duration: "q", dots: 0, isRest: true, chord: "", lyric: "", dynamic: "", artic: "", tie: false },
-        { midi: 71, step: "B", octave: 4, duration: "q", dots: 0, isRest: false, chord: "G", lyric: "da", dynamic: "", artic: "", tie: false },
-        { midi: 72, step: "C", octave: 5, duration: "q", dots: 0, isRest: false, chord: "C", lyric: "or-", dynamic: "f", artic: "accent", tie: false },
-        { midi: 71, step: "B", octave: 4, duration: "8", dots: 0, isRest: false, chord: "", lyric: "ques-", dynamic: "", artic: "", tie: false },
-        { midi: 69, step: "A", octave: 4, duration: "8", dots: 0, isRest: false, chord: "Am", lyric: "tra", dynamic: "", artic: "", tie: false },
-        { midi: 67, step: "G", octave: 4, duration: "q", dots: 0, isRest: false, chord: "", lyric: "", dynamic: "", artic: "", tie: false },
-        ...criarCompassosVazios(6, "4/4")
+        { midi: 64, step: "E", octave: 4, duration: "q", dots: 0, voice: 1, isRest: false, chord: "Am", lyric: "Mai-", dynamic: "mf", artic: "", tie: false },
+        { midi: 67, step: "G", octave: 4, duration: "q", dots: 0, voice: 1, isRest: false, chord: "", lyric: "za,", dynamic: "", artic: "", tie: false },
+        { midi: 69, step: "A", octave: 4, duration: "q", dots: 0, voice: 1, isRest: false, chord: "F", lyric: "luz", dynamic: "", artic: "", tie: false },
+        { midi: 71, step: "B", octave: 4, duration: "q", dots: 0, voice: 1, isRest: true, chord: "", lyric: "", dynamic: "", artic: "", tie: false },
+        { midi: 71, step: "B", octave: 4, duration: "q", dots: 0, voice: 1, isRest: false, chord: "G", lyric: "da", dynamic: "", artic: "", tie: false },
+        { midi: 72, step: "C", octave: 5, duration: "q", dots: 0, voice: 1, isRest: false, chord: "C", lyric: "or-", dynamic: "f", artic: "accent", tie: false },
+        { midi: 71, step: "B", octave: 4, duration: "8", dots: 0, voice: 1, isRest: false, chord: "", lyric: "ques-", dynamic: "", artic: "", tie: false },
+        { midi: 69, step: "A", octave: 4, duration: "8", dots: 0, voice: 1, isRest: false, chord: "Am", lyric: "tra", dynamic: "", artic: "", tie: false },
+        { midi: 67, step: "G", octave: 4, duration: "q", dots: 0, voice: 1, isRest: false, chord: "", lyric: "", dynamic: "", artic: "", tie: false },
+        ...criarCompassosVazios(6, "4/4", 1)
       ]
     },
     {
-      name: "Violino I", clef: "treble", transpose: 0, family: "strings", muted: false, solo: false,
+      name: "Piano / Teclado", clef: "treble", transpose: 0, family: "piano", muted: false, solo: false,
       notes: [
-        { midi: 60, step: "C", octave: 4, duration: "h", dots: 0, isRest: false, chord: "", lyric: "", dynamic: "mp", artic: "", tie: false },
-        { midi: 65, step: "F", octave: 4, duration: "h", dots: 0, isRest: false, chord: "", lyric: "", dynamic: "", artic: "", tie: false },
-        { midi: 67, step: "G", octave: 4, duration: "h", dots: 0, isRest: false, chord: "", lyric: "", dynamic: "", artic: "", tie: false },
-        { midi: 71, step: "B", octave: 4, duration: "h", dots: 0, isRest: true, chord: "", lyric: "", dynamic: "", artic: "", tie: false },
-        ...criarCompassosVazios(6, "4/4")
+        {
+          duration: "h", dots: 0, voice: 1, isRest: false, dynamic: "mp",
+          pitches: [
+            { midi: 60, step: "C", octave: 4, alter: 0, tie: false },
+            { midi: 64, step: "E", octave: 4, alter: 0, tie: false },
+            { midi: 67, step: "G", octave: 4, alter: 0, tie: false }
+          ]
+        },
+        {
+          duration: "h", dots: 0, voice: 1, isRest: false,
+          pitches: [
+            { midi: 60, step: "C", octave: 4, alter: 0, tie: false },
+            { midi: 65, step: "F", octave: 4, alter: 0, tie: false },
+            { midi: 69, step: "A", octave: 4, alter: 0, tie: false }
+          ]
+        },
+        {
+          duration: "h", dots: 0, voice: 1, isRest: false,
+          pitches: [
+            { midi: 59, step: "B", octave: 3, alter: 0, tie: false },
+            { midi: 62, step: "D", octave: 4, alter: 0, tie: false },
+            { midi: 67, step: "G", octave: 4, alter: 0, tie: false }
+          ]
+        },
+        {
+          duration: "h", dots: 0, voice: 1, isRest: false,
+          pitches: [
+            { midi: 60, step: "C", octave: 4, alter: 0, tie: false },
+            { midi: 64, step: "E", octave: 4, alter: 0, tie: false },
+            { midi: 67, step: "G", octave: 4, alter: 0, tie: false }
+          ]
+        },
+        ...criarCompassosVazios(6, "4/4", 1)
       ]
     }
   ]
 });
 
-// Pilha de Histórico Undo / Redo (Ctrl+Z / Ctrl+Y)
+// Pilha de Histórico Undo / Redo
 function captureSnapshot() {
   return JSON.stringify({
     instruments: state.instruments,
@@ -505,8 +551,7 @@ function restoreSnapshot(snapStr) {
 function undoAction() {
   if (!undoStack.length) return;
   redoStack.push(captureSnapshot());
-  const prev = undoStack.pop();
-  restoreSnapshot(prev);
+  restoreSnapshot(undoStack.pop());
   updateUndoRedoButtons();
   document.getElementById("dbStatus").textContent = "↩ Ação desfeita";
 }
@@ -514,8 +559,7 @@ function undoAction() {
 function redoAction() {
   if (!redoStack.length) return;
   undoStack.push(captureSnapshot());
-  const next = redoStack.pop();
-  restoreSnapshot(next);
+  restoreSnapshot(redoStack.pop());
   updateUndoRedoButtons();
   document.getElementById("dbStatus").textContent = "↪ Ação refeita";
 }
@@ -552,9 +596,7 @@ function getDiatonicIndex(step, octave) { return octave * 7 + DIATONIC_MAP[step[
 function getTimeSigForMeasure(measureIndexZeroBased) {
   let activeTs = state.timeSig || "4/4";
   for (let m = 0; m <= measureIndexZeroBased; m++) {
-    if (state.measureTimeSigs && state.measureTimeSigs[m]) {
-      activeTs = state.measureTimeSigs[m];
-    }
+    if (state.measureTimeSigs && state.measureTimeSigs[m]) activeTs = state.measureTimeSigs[m];
   }
   return activeTs;
 }
@@ -567,7 +609,7 @@ function alterarCompasso(novoCompasso) {
     const atualizadas = [];
     inst.notes.forEach(n => {
       if (n.isRest && n.duration === "w" && (n.dots || 0) === 0 && !n.tuplet && capTicks !== 3840) {
-        atualizadas.push(...criarCompassosVazios(1, novoCompasso));
+        atualizadas.push(...criarCompassosVazios(1, novoCompasso, n.voice || 1));
       } else {
         atualizadas.push(n);
       }
@@ -588,10 +630,10 @@ function togglePickup() {
 function inserirMudancaCompasso() {
   const inst = state.instruments[state.selectedInst];
   if (!inst) return;
-  const measures = buildMeasures(inst.notes);
+  const measures = buildMeasuresAllVoices(inst.notes);
   let targetM = 0;
   if (state.selectedNoteIdx !== null) {
-    const found = measures.findIndex(m => m.items.some(it => it.nIdx === state.selectedNoteIdx));
+    const found = measures.findIndex(m => m.v1.items.some(it => it.nIdx === state.selectedNoteIdx) || m.v2.items.some(it => it.nIdx === state.selectedNoteIdx));
     if (found >= 0) targetM = found;
   }
   const atual = getTimeSigForMeasure(targetM);
@@ -614,6 +656,30 @@ function detectFamily(inst) {
   return "piano";
 }
 
+function toggleChordMode() {
+  state.chordMode = !state.chordMode;
+  const btn = document.getElementById("btnChordMode");
+  btn.textContent = state.chordMode ? "🎹 Acorde: ON" : "🎹 Acorde: Off";
+  btn.classList.toggle("active", state.chordMode);
+  document.getElementById("dbStatus").textContent = state.chordMode
+    ? "🎹 Modo Acorde ativo: clique nas notas para empilhar ou remover alturas"
+    : "Modo Melódico ativo";
+}
+
+function setActiveVoice(v) {
+  state.activeVoice = v === 2 ? 2 : 1;
+  document.getElementById("btnVoice1").classList.toggle("active", state.activeVoice === 1);
+  document.getElementById("btnVoice2").classList.toggle("active", state.activeVoice === 2);
+  const inst = state.instruments[state.selectedInst];
+  if (inst && state.selectedNoteIdx !== null && inst.notes[state.selectedNoteIdx]) {
+    if ((inst.notes[state.selectedNoteIdx].voice || 1) !== state.activeVoice) {
+      state.selectedNoteIdx = null;
+    }
+  }
+  document.getElementById("dbStatus").textContent = `🗣️ Editando Voz ${state.activeVoice}`;
+  renderScore();
+}
+
 function toggleInsertMode() {
   state.insertAfterSelected = !state.insertAfterSelected;
   const btn = document.getElementById("btnInsertMode");
@@ -623,10 +689,13 @@ function toggleInsertMode() {
 
 function adicionarCompassos(qtd) {
   pushHistory();
-  const lastMeasureIdx = state.instruments[0] ? Math.max(0, buildMeasures(state.instruments[0].notes).length - 1) : 0;
+  const lastMeasureIdx = state.instruments[0] ? Math.max(0, buildMeasuresAllVoices(state.instruments[0].notes).length - 1) : 0;
   const ts = getTimeSigForMeasure(lastMeasureIdx);
   state.instruments.forEach(inst => {
-    inst.notes.push(...criarCompassosVazios(qtd, ts));
+    inst.notes.push(...criarCompassosVazios(qtd, ts, 1));
+    if (inst.notes.some(n => (n.voice || 1) === 2)) {
+      inst.notes.push(...criarCompassosVazios(qtd, ts, 2));
+    }
   });
   document.getElementById("dbStatus").textContent = `✓ +${qtd} compasso(s) adicionado(s)`;
   renderScore();
@@ -635,64 +704,53 @@ function adicionarCompassos(qtd) {
 function completarCompassosComPausas() {
   pushHistory();
   const catalog = [
-    { ticks: 3840, dur: "w", dots: 0 },
-    { ticks: 3360, dur: "h", dots: 2 },
-    { ticks: 2880, dur: "h", dots: 1 },
-    { ticks: 1920, dur: "h", dots: 0 },
-    { ticks: 1680, dur: "q", dots: 2 },
-    { ticks: 1440, dur: "q", dots: 1 },
-    { ticks: 960,  dur: "q", dots: 0 },
-    { ticks: 720,  dur: "8", dots: 1 },
-    { ticks: 480,  dur: "8", dots: 0 },
-    { ticks: 240,  dur: "16", dots: 0 },
-    { ticks: 120,  dur: "32", dots: 0 },
-    { ticks: 60,   dur: "64", dots: 0 }
+    { ticks: 3840, dur: "w", dots: 0 }, { ticks: 3360, dur: "h", dots: 2 },
+    { ticks: 2880, dur: "h", dots: 1 }, { ticks: 1920, dur: "h", dots: 0 },
+    { ticks: 1680, dur: "q", dots: 2 }, { ticks: 1440, dur: "q", dots: 1 },
+    { ticks: 960,  dur: "q", dots: 0 }, { ticks: 720,  dur: "8", dots: 1 },
+    { ticks: 480,  dur: "8", dots: 0 }, { ticks: 240,  dur: "16", dots: 0 },
+    { ticks: 120,  dur: "32", dots: 0 }, { ticks: 60,  dur: "64", dots: 0 }
   ];
 
   state.instruments.forEach(inst => {
-    const newNotes = [];
-    let accTicks = 0;
-    let mIdx = 0;
+    const resultAllVoices = [];
+    [1, 2].forEach(voiceNum => {
+      const vNotes = inst.notes.filter(n => (n.voice || 1) === voiceNum);
+      if (voiceNum === 2 && vNotes.length === 0) return;
+      let accTicks = 0, mIdx = 0;
 
-    const flushRemaining = (remTicks) => {
-      let r = Math.round(remTicks);
-      let guard = 0;
-      while (r >= 60 && guard < 20) {
-        guard++;
-        const item = catalog.find(c => r >= c.ticks);
-        if (!item) break;
-        newNotes.push(criarEventoVazio(item.dur, item.dots));
-        r -= item.ticks;
-      }
-    };
-
-    inst.notes.forEach(n => {
-      const evTicks = calcEventTicks(n);
-      const capTicks = getMeasureCapacityTicks(getTimeSigForMeasure(mIdx));
-      if (accTicks > 0 && accTicks + evTicks > capTicks) {
-        if (!(mIdx === 0 && state.pickup)) {
-          flushRemaining(capTicks - accTicks);
+      const flushRemaining = (remTicks) => {
+        let r = Math.round(remTicks), guard = 0;
+        while (r >= 60 && guard < 20) {
+          guard++;
+          const item = catalog.find(c => r >= c.ticks);
+          if (!item) break;
+          resultAllVoices.push(criarEventoVazio(item.dur, item.dots, voiceNum));
+          r -= item.ticks;
         }
-        accTicks = 0;
-        mIdx++;
-      }
-      newNotes.push(n);
-      accTicks += evTicks;
-      const curCap = getMeasureCapacityTicks(getTimeSigForMeasure(mIdx));
-      if (accTicks >= curCap) {
-        accTicks = 0;
-        mIdx++;
+      };
+
+      vNotes.forEach(n => {
+        const evTicks = calcEventTicks(n);
+        const capTicks = getMeasureCapacityTicks(getTimeSigForMeasure(mIdx));
+        if (accTicks > 0 && accTicks + evTicks > capTicks) {
+          if (!(mIdx === 0 && state.pickup)) flushRemaining(capTicks - accTicks);
+          accTicks = 0; mIdx++;
+        }
+        resultAllVoices.push(n);
+        accTicks += evTicks;
+        const curCap = getMeasureCapacityTicks(getTimeSigForMeasure(mIdx));
+        if (accTicks >= curCap) { accTicks = 0; mIdx++; }
+      });
+
+      if (accTicks > 0 && !(mIdx === 0 && state.pickup)) {
+        flushRemaining(getMeasureCapacityTicks(getTimeSigForMeasure(mIdx)) - accTicks);
       }
     });
-
-    if (accTicks > 0 && !(mIdx === 0 && state.pickup)) {
-      const capTicks = getMeasureCapacityTicks(getTimeSigForMeasure(mIdx));
-      flushRemaining(capTicks - accTicks);
-    }
-    inst.notes = newNotes;
+    inst.notes = resultAllVoices;
   });
 
-  document.getElementById("dbStatus").textContent = "✓ Compassos completados com pausas (960 TPQ)";
+  document.getElementById("dbStatus").textContent = "✓ Compassos completados com pausas (todas as vozes)";
   renderScore();
 }
 
@@ -735,30 +793,31 @@ function analisarHarmonia() {
   const topInst = state.instruments[0];
   if (!topInst) return;
   pushHistory();
-  const measuresTop = buildMeasures(topInst.notes);
+  const measuresTop = buildMeasuresAllVoices(topInst.notes);
   const allMeasuresPerInst = state.instruments.map(inst => ({
     inst,
-    measures: buildMeasures(inst.notes)
+    measures: buildMeasuresAllVoices(inst.notes)
   }));
   const useFlats = (state.keySig || 0) < 0;
 
   measuresTop.forEach((mObj, mIdx) => {
-    if (!mObj.items.length) return;
+    const anchorItem = mObj.v1.items[0] || mObj.v2.items[0];
+    if (!anchorItem) return;
     const pcs = [];
     allMeasuresPerInst.forEach(({ inst, measures }) => {
       const m = measures[mIdx];
       if (!m) return;
-      m.items.forEach(({ n }) => {
-        if (!n.isRest) pcs.push(n.midi - inst.transpose);
+      [...m.v1.items, ...m.v2.items].forEach(({ n }) => {
+        if (!n.isRest) {
+          (n.pitches || [{ midi: n.midi }]).forEach(p => pcs.push(p.midi - inst.transpose));
+        }
       });
     });
     const cifra = identificarAcordePorPitchClasses(pcs, useFlats);
-    if (cifra) {
-      mObj.items[0].n.chord = cifra;
-    }
+    if (cifra) anchorItem.n.chord = cifra;
   });
 
-  document.getElementById("dbStatus").textContent = "✓ Harmonia analisada e cifrada";
+  document.getElementById("dbStatus").textContent = "✓ Harmonia polifônica analisada e cifrada";
   renderScore();
 }
 
@@ -772,6 +831,7 @@ function renderSidebar() {
     const opt = document.createElement("option");
     opt.value = idx; opt.textContent = `Parte: ${inst.name}`;
     filter.appendChild(opt);
+    const hasV2 = inst.notes.some(n => (n.voice || 1) === 2);
     const card = document.createElement("div");
     card.className = "inst-card" + (state.selectedInst === idx ? " selected" : "");
     card.onclick = () => {
@@ -787,22 +847,22 @@ function renderSidebar() {
           ${state.instruments.length > 1 ? `<button onclick="event.stopPropagation(); removerInst(${idx})">✕</button>` : ''}
         </div>
       </div>
-      <div class="inst-sub"><span>Clave: ${inst.clef === 'treble' ? 'Sol' : 'Fá'}</span><span>Transp.: ${inst.transpose > 0 ? '+' + inst.transpose + ' st' : 'Dó'}</span></div>`;
+      <div class="inst-sub"><span>Clave: ${inst.clef === 'treble' ? 'Sol' : 'Fá'}${hasV2 ? ' • 2 Vozes' : ''}</span><span>Transp.: ${inst.transpose > 0 ? '+' + inst.transpose + ' st' : 'Dó'}</span></div>`;
     list.appendChild(card);
   });
   filter.value = cur;
 }
 
-function buildMeasures(notes) {
+// Particiona uma voz específica mantendo os índices originais de inst.notes
+function buildSingleVoiceMeasures(notesWithGlobalIdx) {
   const measures = [];
   let mIdx = 0;
   let cur = { items: [], ticks: 0, timeSig: getTimeSigForMeasure(0), isPickup: Boolean(state.pickup) };
 
-  notes.forEach((n, nIdx) => {
+  notesWithGlobalIdx.forEach(({ n, nIdx }) => {
     const evTicks = calcEventTicks(n);
     const capTicks = getMeasureCapacityTicks(cur.timeSig);
 
-    // Na anacruse (compasso 0), quebra antes se atingir capacidade total; caso contrário fecha ao completar
     if (cur.items.length > 0 && cur.ticks + evTicks > capTicks) {
       measures.push(cur);
       mIdx++;
@@ -818,8 +878,30 @@ function buildMeasures(notes) {
       cur = { items: [], ticks: 0, timeSig: getTimeSigForMeasure(mIdx), isPickup: false };
     }
   });
-  if (cur.items.length > 0 || measures.length === 0) measures.push(cur);
+  if (cur.items.length > 0) measures.push(cur);
   return measures;
+}
+
+function buildMeasuresAllVoices(notes) {
+  const v1List = [], v2List = [];
+  notes.forEach((n, nIdx) => {
+    if ((n.voice || 1) === 2) v2List.push({ n, nIdx });
+    else v1List.push({ n, nIdx });
+  });
+  const mV1 = buildSingleVoiceMeasures(v1List);
+  const mV2 = buildSingleVoiceMeasures(v2List);
+  const total = Math.max(1, mV1.length, mV2.length);
+  const combined = [];
+  for (let i = 0; i < total; i++) {
+    const ts = getTimeSigForMeasure(i);
+    combined.push({
+      timeSig: ts,
+      isPickup: i === 0 && Boolean(state.pickup),
+      v1: mV1[i] || { items: [], ticks: 0, timeSig: ts },
+      v2: mV2[i] || { items: [], ticks: 0, timeSig: ts }
+    });
+  }
+  return combined;
 }
 
 function getRestGlyph(duration) {
@@ -830,6 +912,30 @@ function getFlagCount(duration) {
   return ({ "8": 1, "16": 2, "32": 3, "64": 4 })[duration] || 0;
 }
 
+function computeMeasureSlotPositions(mObj, innerStartX, baseUsableSpan) {
+  const tickSet = new Set();
+  mObj.v1.items.forEach(it => tickSet.add(it.tickStart));
+  mObj.v2.items.forEach(it => tickSet.add(it.tickStart));
+  const sortedTicks = Array.from(tickSet).sort((a, b) => a - b);
+  const capTicks = Math.max(1, getMeasureCapacityTicks(mObj.timeSig));
+  const xByTick = new Map();
+
+  let curX = innerStartX;
+  sortedTicks.forEach((tk, idx) => {
+    if (idx === 0) {
+      xByTick.set(tk, curX);
+    } else {
+      const deltaTk = tk - sortedTicks[idx - 1];
+      const propStep = (deltaTk / capTicks) * baseUsableSpan;
+      curX += Math.max(28, propStep);
+      xByTick.set(tk, curX);
+    }
+  });
+
+  const requiredSpan = sortedTicks.length > 0 ? Math.max(baseUsableSpan, (curX - innerStartX) + 26) : baseUsableSpan;
+  return { xByTick, requiredSpan };
+}
+
 function renderScore() {
   document.getElementById("metaBpm").textContent = state.bpm;
   document.getElementById("bpmInput").value = state.bpm;
@@ -838,9 +944,13 @@ function renderScore() {
   document.getElementById("keySigSelect").value = String(state.keySig || 0);
   document.getElementById("timeSigSelect").value = state.timeSig || "4/4";
   document.getElementById("btnPickup").classList.toggle("active", Boolean(state.pickup));
+  document.getElementById("btnChordMode").classList.toggle("active", Boolean(state.chordMode));
+  document.getElementById("btnChordMode").textContent = state.chordMode ? "🎹 Acorde: ON" : "🎹 Acorde: Off";
+  document.getElementById("btnVoice1").classList.toggle("active", (state.activeVoice || 1) === 1);
+  document.getElementById("btnVoice2").classList.toggle("active", state.activeVoice === 2);
 
   const activeInst = state.instruments[state.selectedInst] || state.instruments[0];
-  const rawMeasureCount = activeInst ? buildMeasures(activeInst.notes).length : 0;
+  const rawMeasureCount = activeInst ? buildMeasuresAllVoices(activeInst.notes).length : 0;
   const officialMeasureCount = state.pickup ? Math.max(0, rawMeasureCount - 1) : rawMeasureCount;
   document.getElementById("metaMeasureCount").textContent = `${officialMeasureCount} compassos${state.pickup ? " + anacruse" : ""}`;
 
@@ -857,7 +967,7 @@ function renderScore() {
     const sigCount = Math.abs(effKeySig);
     const sigOffsetPx = sigCount * 11;
     const activeSigLetters = effKeySig > 0 ? SHARP_ORDER.slice(0, sigCount) : FLAT_ORDER.slice(0, sigCount);
-    const allMeasures = buildMeasures(inst.notes);
+    const allMeasures = buildMeasuresAllVoices(inst.notes);
 
     const block = document.createElement("div");
     block.className = "staff-block";
@@ -872,18 +982,24 @@ function renderScore() {
       const isFirstLine = lineIdx === 0;
       const baseStartX = (isFirstLine ? 102 : 66) + (isFirstLine ? sigOffsetPx : sigCount * 10);
 
-      const measureWidths = lineMeasures.map((m, idx) => {
+      // Pré-calcula largura exata de cada compasso considerando alinhamento de Voz 1 + Voz 2
+      const measureLayouts = lineMeasures.map((mObj, idx) => {
         const globalM = lineIdx + idx;
         const hasMidChange = globalM > 0 && state.measureTimeSigs && state.measureTimeSigs[globalM];
-        return Math.max(200, m.items.length * 28 + 36 + (hasMidChange ? 26 : 0));
+        const slotsCount = Math.max(mObj.v1.items.length, mObj.v2.items.length, 1);
+        const baseSpan = Math.max(165, slotsCount * 30);
+        const { xByTick, requiredSpan } = computeMeasureSlotPositions(mObj, 0, baseSpan);
+        const mWidth = requiredSpan + 36 + (hasMidChange ? 24 : 0);
+        return { mObj, globalM, hasMidChange, xByTick, mWidth };
       });
-      const totalMeasuresWidth = measureWidths.reduce((a, b) => a + b, 0);
+
+      const totalMeasuresWidth = measureLayouts.reduce((a, b) => a + b.mWidth, 0);
       const width = Math.max(920, baseStartX + totalMeasuresWidth + 24);
 
       const svg = document.createElementNS(svgNS, "svg");
       svg.setAttribute("class", "score-svg");
-      svg.setAttribute("height", "182");
-      svg.setAttribute("viewBox", `0 0 ${width} 182`);
+      svg.setAttribute("height", "184");
+      svg.setAttribute("viewBox", `0 0 ${width} 184`);
 
       for (let l = 0; l < 5; l++) {
         const line = document.createElementNS(svgNS, "line");
@@ -923,12 +1039,10 @@ function renderScore() {
       }
 
       let curX = baseStartX;
-      lineMeasures.forEach((mObj, mOffset) => {
-        const globalM = lineIdx + mOffset;
+      measureLayouts.forEach(({ mObj, globalM, hasMidChange, xByTick, mWidth }) => {
         const displayMNumber = state.pickup ? globalM : globalM + 1;
-        const mWidth = measureWidths[mOffset];
         const isLastMeasureOfPiece = globalM === allMeasures.length - 1;
-        const hasMidChange = globalM > 0 && state.measureTimeSigs && state.measureTimeSigs[globalM];
+        const hasBothVoices = mObj.v1.items.length > 0 && mObj.v2.items.length > 0;
 
         const mNumTxt = document.createElementNS(svgNS, "text");
         mNumTxt.setAttribute("x", curX - 4); mNumTxt.setAttribute("y", 18);
@@ -948,310 +1062,380 @@ function renderScore() {
           mt2.setAttribute("font-size", "16"); mt2.setAttribute("font-weight", "700"); mt2.setAttribute("fill", "#B8860B");
           mt2.textContent = mBot;
           svg.appendChild(mt1); svg.appendChild(mt2);
-          innerStartX += 22;
+          innerStartX += 24;
         }
 
-        const usableSpan = (curX + mWidth - 16) - innerStartX;
-        const stepX = mObj.items.length > 0 ? usableSpan / mObj.items.length : usableSpan;
+        // Renderiza cada voz presente no compasso (Voz 1 e Voz 2)
+        [1, 2].forEach(voiceNum => {
+          const vStream = voiceNum === 1 ? mObj.v1 : mObj.v2;
+          if (!vStream.items.length) return;
 
-        const itemRenderList = mObj.items.map((it, itemIdx) => {
-          const x = innerStartX + itemIdx * stepX;
-          const dispObj = midiToNote(state.transposedView ? it.n.midi : (it.n.midi - inst.transpose), useFlats);
-          const y = topY + (topLineDiatonic - getDiatonicIndex(dispObj.step, dispObj.octave)) * stepPx;
-          const beatGroup = getBeatGroupIndex(it.tickStart, mObj.timeSig);
-          const flags = getFlagCount(it.n.duration);
-          const isBeamable = !it.n.isRest && flags >= 1;
-          const stemLen = flags >= 4 ? 36 : (flags === 3 ? 32 : 28);
-          const stemUp = y > 74;
-          return {
-            ...it, itemIdx, x, y, dispObj, beatGroup, flags, isBeamable,
-            beamed: false, stemUp, stemTipY: stemUp ? y - stemLen : y + stemLen
-          };
-        });
+          const itemRenderList = vStream.items.map((it, itemIdx) => {
+            const x = innerStartX + (xByTick.get(it.tickStart) || 0);
+            const rawPitches = it.n.isRest
+              ? [{ midi: 71, step: "B", octave: 4, alter: 0, tie: false }]
+              : (it.n.pitches && it.n.pitches.length ? it.n.pitches : [{ midi: it.n.midi, step: it.n.step, octave: it.n.octave, alter: 0, tie: it.n.tie }]);
 
-        // Agrupamento de barras de ligação (beaming) respeitando o pulso e quiálteras
-        const beamGroups = [];
-        let bGrp = [];
-        itemRenderList.forEach(item => {
-          const sameTuplet = bGrp.length > 0 && JSON.stringify(bGrp[0].n.tuplet) === JSON.stringify(item.n.tuplet);
-          const sameBeat = bGrp.length > 0 && bGrp[0].beatGroup === item.beatGroup;
-          if (item.isBeamable && (bGrp.length === 0 || (item.n.tuplet ? sameTuplet : (!bGrp[0].n.tuplet && sameBeat)))) {
-            bGrp.push(item);
-          } else {
-            if (bGrp.length >= 2) beamGroups.push(bGrp);
-            bGrp = item.isBeamable ? [item] : [];
-          }
-        });
-        if (bGrp.length >= 2) beamGroups.push(bGrp);
+            // Ordena alturas do grave para o agudo
+            const sortedPitches = [...rawPitches].sort((a, b) => a.midi - b.midi).map(p => {
+              const dispObj = midiToNote(state.transposedView ? p.midi : (p.midi - inst.transpose), useFlats);
+              const dIdx = getDiatonicIndex(dispObj.step, dispObj.octave);
+              const y = topY + (topLineDiatonic - dIdx) * stepPx;
+              return { ...p, dispObj, dIdx, y, headDx: 0, accDx: 0 };
+            });
 
-        beamGroups.forEach(grp => {
-          const avgY = grp.reduce((s, g) => s + g.y, 0) / grp.length;
-          const maxFlags = Math.max(...grp.map(g => g.flags));
-          const extraLen = maxFlags >= 4 ? 34 : (maxFlags === 3 ? 30 : 26);
-          const grpStemUp = avgY > 74;
-          const tipY = grpStemUp
-            ? Math.min(...grp.map(g => g.y)) - extraLen
-            : Math.max(...grp.map(g => g.y)) + extraLen;
-          grp.forEach(g => {
-            g.beamed = true;
-            g.stemUp = grpStemUp;
-            g.stemTipY = tipY;
+            const yLowest = sortedPitches[0].y;
+            const yHighest = sortedPitches[sortedPitches.length - 1].y;
+            const midY = (yLowest + yHighest) / 2;
+
+            // Regra de direção das hastes: oposta em 2 vozes; baseada na 3ª linha em 1 voz
+            const stemUp = hasBothVoices ? (voiceNum === 1) : (midY > 74);
+
+            // Deslocamento de 2ª diatônica (Bohumil Med)
+            for (let pIdx = 1; pIdx < sortedPitches.length; pIdx++) {
+              const prev = sortedPitches[pIdx - 1];
+              const curr = sortedPitches[pIdx];
+              if (Math.abs(curr.dIdx - prev.dIdx) <= 1 && prev.headDx === 0) {
+                curr.headDx = stemUp ? 11 : -11;
+              }
+            }
+
+            // Escalonamento horizontal de acidentes no mesmo acorde
+            let accSlot = 0;
+            for (let pIdx = sortedPitches.length - 1; pIdx >= 0; pIdx--) {
+              const p = sortedPitches[pIdx];
+              const hasSharp = p.dispObj.step.includes("#");
+              const hasFlat = p.dispObj.step.includes("b");
+              const inKeySig = activeSigLetters.includes(p.dispObj.step[0]);
+              const needsAcc = (hasSharp && !(effKeySig > 0 && inKeySig)) || (hasFlat && !(effKeySig < 0 && inKeySig)) || (!hasSharp && !hasFlat && inKeySig);
+              if (needsAcc) {
+                p.accDx = accSlot * 9;
+                accSlot++;
+              }
+            }
+
+            const beatGroup = getBeatGroupIndex(it.tickStart, mObj.timeSig);
+            const flags = getFlagCount(it.n.duration);
+            const isBeamable = !it.n.isRest && flags >= 1;
+            const stemLen = flags >= 4 ? 36 : (flags === 3 ? 32 : 28);
+            const stemBaseY = stemUp ? yLowest : yHighest;
+            const stemTipY = stemUp ? (yHighest - stemLen) : (yLowest + stemLen);
+
+            return {
+              ...it, itemIdx, x, sortedPitches, yLowest, yHighest, stemBaseY, stemTipY,
+              beatGroup, flags, isBeamable, beamed: false, stemUp
+            };
           });
-        });
 
-        // Agrupamento visual de Quiálteras (Tuplets)
-        const tupletGroups = [];
-        let tGrp = [];
-        itemRenderList.forEach(item => {
-          if (item.n.tuplet) {
-            if (tGrp.length === 0 || (tGrp[0].n.tuplet.actual === item.n.tuplet.actual && tGrp.length < item.n.tuplet.actual)) {
-              tGrp.push(item);
+          // Agrupamento de barras de ligação (beaming) dentro da mesma voz
+          const beamGroups = [];
+          let bGrp = [];
+          itemRenderList.forEach(item => {
+            const sameTuplet = bGrp.length > 0 && JSON.stringify(bGrp[0].n.tuplet) === JSON.stringify(item.n.tuplet);
+            const sameBeat = bGrp.length > 0 && bGrp[0].beatGroup === item.beatGroup;
+            if (item.isBeamable && (bGrp.length === 0 || (item.n.tuplet ? sameTuplet : (!bGrp[0].n.tuplet && sameBeat)))) {
+              bGrp.push(item);
             } else {
-              tupletGroups.push(tGrp);
-              tGrp = [item];
+              if (bGrp.length >= 2) beamGroups.push(bGrp);
+              bGrp = item.isBeamable ? [item] : [];
             }
-          } else {
-            if (tGrp.length > 0) { tupletGroups.push(tGrp); tGrp = []; }
-          }
-        });
-        if (tGrp.length > 0) tupletGroups.push(tGrp);
+          });
+          if (bGrp.length >= 2) beamGroups.push(bGrp);
 
-        itemRenderList.forEach(({ n, nIdx, x, y, dispObj, beamed, stemUp, stemTipY, flags }) => {
-          const isSel = state.selectedInst === instIdx && state.selectedNoteIdx === nIdx;
-          const color = isSel ? "#B8860B" : "#1B263B";
-          const dots = n.dots !== undefined ? n.dots : (n.dotted ? 1 : 0);
+          beamGroups.forEach(grp => {
+            const maxFlags = Math.max(...grp.map(g => g.flags));
+            const extraLen = maxFlags >= 4 ? 34 : (maxFlags === 3 ? 30 : 26);
+            const grpStemUp = hasBothVoices
+              ? (voiceNum === 1)
+              : ((grp.reduce((s, g) => s + (g.yLowest + g.yHighest) / 2, 0) / grp.length) > 74);
 
-          if (n.chord) {
-            const ch = document.createElementNS(svgNS, "text");
-            ch.setAttribute("x", x - 6); ch.setAttribute("y", 33); ch.setAttribute("font-size", "12.5");
-            ch.setAttribute("font-weight", "700"); ch.setAttribute("fill", "#B8860B"); ch.textContent = n.chord;
-            svg.appendChild(ch);
-          }
+            const tipY = grpStemUp
+              ? Math.min(...grp.map(g => g.yHighest)) - extraLen
+              : Math.max(...grp.map(g => g.yLowest)) + extraLen;
 
-          if (n.dynamic) {
-            const dyn = document.createElementNS(svgNS, "text");
-            dyn.setAttribute("x", x - 6); dyn.setAttribute("y", 126); dyn.setAttribute("font-size", "12.5");
-            dyn.setAttribute("font-style", "italic"); dyn.setAttribute("font-weight", "700"); dyn.setAttribute("fill", "#1B263B");
-            dyn.textContent = n.dynamic;
-            svg.appendChild(dyn);
-          }
+            grp.forEach(g => {
+              g.beamed = true;
+              g.stemUp = grpStemUp;
+              g.stemBaseY = grpStemUp ? g.yLowest : g.yHighest;
+              g.stemTipY = tipY;
+            });
+          });
 
-          if (n.isRest) {
-            const selectRest = (e) => {
-              e.stopPropagation();
-              state.selectedInst = instIdx; state.selectedNoteIdx = nIdx;
-              renderAll();
-            };
-
-            const hitBox = document.createElementNS(svgNS, "rect");
-            hitBox.setAttribute("x", x - 10); hitBox.setAttribute("y", topY + 4);
-            hitBox.setAttribute("width", 22); hitBox.setAttribute("height", 32);
-            hitBox.setAttribute("fill", "transparent");
-            hitBox.onclick = selectRest;
-            svg.appendChild(hitBox);
-
-            if (n.duration === "w") {
-              const wRect = document.createElementNS(svgNS, "rect");
-              wRect.setAttribute("x", x - 6); wRect.setAttribute("y", topY + 10);
-              wRect.setAttribute("width", 12); wRect.setAttribute("height", 5);
-              wRect.setAttribute("fill", color);
-              wRect.onclick = selectRest;
-              svg.appendChild(wRect);
-            } else if (n.duration === "h") {
-              const hRect = document.createElementNS(svgNS, "rect");
-              hRect.setAttribute("x", x - 6); hRect.setAttribute("y", topY + 15);
-              hRect.setAttribute("width", 12); hRect.setAttribute("height", 5);
-              hRect.setAttribute("fill", color);
-              hRect.onclick = selectRest;
-              svg.appendChild(hRect);
+          // Quiálteras da voz
+          const tupletGroups = [];
+          let tGrp = [];
+          itemRenderList.forEach(item => {
+            if (item.n.tuplet) {
+              if (tGrp.length === 0 || (tGrp[0].n.tuplet.actual === item.n.tuplet.actual && tGrp.length < item.n.tuplet.actual)) {
+                tGrp.push(item);
+              } else {
+                tupletGroups.push(tGrp);
+                tGrp = [item];
+              }
             } else {
-              const rest = document.createElementNS(svgNS, "text");
-              rest.setAttribute("x", x - 6); rest.setAttribute("y", topY + 27); rest.setAttribute("font-size", "25");
-              rest.setAttribute("fill", color);
-              rest.textContent = getRestGlyph(n.duration);
-              rest.onclick = selectRest;
-              svg.appendChild(rest);
+              if (tGrp.length > 0) { tupletGroups.push(tGrp); tGrp = []; }
+            }
+          });
+          if (tGrp.length > 0) tupletGroups.push(tGrp);
+
+          itemRenderList.forEach(({ n, nIdx, x, sortedPitches, yLowest, yHighest, stemBaseY, stemTipY, beamed, stemUp, flags }) => {
+            const isSel = state.selectedInst === instIdx && state.selectedNoteIdx === nIdx;
+            const color = isSel ? "#B8860B" : (voiceNum === 2 && hasBothVoices ? "#2B3A55" : "#1B263B");
+            const dots = n.dots !== undefined ? n.dots : (n.dotted ? 1 : 0);
+
+            if (n.chord) {
+              const ch = document.createElementNS(svgNS, "text");
+              ch.setAttribute("x", x - 6); ch.setAttribute("y", 33); ch.setAttribute("font-size", "12.5");
+              ch.setAttribute("font-weight", "700"); ch.setAttribute("fill", "#B8860B"); ch.textContent = n.chord;
+              svg.appendChild(ch);
             }
 
-            for (let d = 0; d < dots; d++) {
-              const rdot = document.createElementNS(svgNS, "circle");
-              rdot.setAttribute("cx", x + 11 + d * 5); rdot.setAttribute("cy", topY + 15); rdot.setAttribute("r", 2.1);
-              rdot.setAttribute("fill", color);
-              svg.appendChild(rdot);
-            }
-          } else {
-            for (let ly = topY - 10; ly >= y; ly -= 10) {
-              const led = document.createElementNS(svgNS, "line");
-              led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 11); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
-              led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
-            }
-            for (let ly = topY + 50; ly <= y; ly += 10) {
-              const led = document.createElementNS(svgNS, "line");
-              led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 11); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
-              led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
+            if (n.dynamic) {
+              const dyn = document.createElementNS(svgNS, "text");
+              dyn.setAttribute("x", x - 6); dyn.setAttribute("y", 128); dyn.setAttribute("font-size", "12.5");
+              dyn.setAttribute("font-style", "italic"); dyn.setAttribute("font-weight", "700"); dyn.setAttribute("fill", "#1B263B");
+              dyn.textContent = n.dynamic;
+              svg.appendChild(dyn);
             }
 
-            const hasSharp = dispObj.step.includes("#");
-            const hasFlat = dispObj.step.includes("b");
-            const inKeySig = activeSigLetters.includes(dispObj.step[0]);
-            if ((hasSharp && !(effKeySig > 0 && inKeySig)) || (hasFlat && !(effKeySig < 0 && inKeySig))) {
-              const acc = document.createElementNS(svgNS, "text");
-              acc.setAttribute("x", x - 15); acc.setAttribute("y", y + 4); acc.setAttribute("font-size", "14");
-              acc.textContent = hasSharp ? "♯" : "♭";
-              svg.appendChild(acc);
-            } else if (!hasSharp && !hasFlat && inKeySig) {
-              const nat = document.createElementNS(svgNS, "text");
-              nat.setAttribute("x", x - 14); nat.setAttribute("y", y + 4); nat.setAttribute("font-size", "14");
-              nat.textContent = "♮";
-              svg.appendChild(nat);
-            }
+            if (n.isRest) {
+              const restYOff = hasBothVoices ? (voiceNum === 1 ? -12 : 12) : 0;
+              const selectRest = (e) => {
+                e.stopPropagation();
+                state.selectedInst = instIdx;
+                state.selectedNoteIdx = nIdx;
+                state.activeVoice = voiceNum;
+                renderAll();
+              };
 
-            if (n.artic === "staccato") {
-              const st = document.createElementNS(svgNS, "circle");
-              st.setAttribute("cx", x); st.setAttribute("cy", stemUp ? y + 10 : y - 10); st.setAttribute("r", 2);
-              st.setAttribute("fill", "#1B263B"); svg.appendChild(st);
-            } else if (n.artic === "accent") {
-              const ac = document.createElementNS(svgNS, "text");
-              ac.setAttribute("x", x - 4); ac.setAttribute("y", stemUp ? y + 15 : y - 9); ac.setAttribute("font-size", "13");
-              ac.setAttribute("font-weight", "700"); ac.textContent = ">"; svg.appendChild(ac);
-            } else if (n.artic === "tenuto") {
-              const tn = document.createElementNS(svgNS, "line");
-              const tyArt = stemUp ? y + 10 : y - 10;
-              tn.setAttribute("x1", x - 5); tn.setAttribute("x2", x + 5); tn.setAttribute("y1", tyArt); tn.setAttribute("y2", tyArt);
-              tn.setAttribute("stroke", "#1B263B"); tn.setAttribute("stroke-width", "1.6"); svg.appendChild(tn);
-            }
+              const hitBox = document.createElementNS(svgNS, "rect");
+              hitBox.setAttribute("x", x - 10); hitBox.setAttribute("y", topY + 4 + restYOff);
+              hitBox.setAttribute("width", 22); hitBox.setAttribute("height", 32);
+              hitBox.setAttribute("fill", "transparent");
+              hitBox.onclick = selectRest;
+              svg.appendChild(hitBox);
 
-            if (n.tie) {
-              const tiePath = document.createElementNS(svgNS, "path");
-              const ty = y + 8;
-              const spanTie = Math.max(22, stepX - 6);
-              tiePath.setAttribute("d", `M ${x + 3} ${ty} Q ${x + spanTie * 0.5} ${ty + 11} ${x + spanTie} ${ty}`);
-              tiePath.setAttribute("fill", "none");
-              tiePath.setAttribute("stroke", "#1B263B");
-              tiePath.setAttribute("stroke-width", "1.5");
-              svg.appendChild(tiePath);
-            }
+              if (n.duration === "w") {
+                const wRect = document.createElementNS(svgNS, "rect");
+                wRect.setAttribute("x", x - 6); wRect.setAttribute("y", topY + 10 + restYOff);
+                wRect.setAttribute("width", 12); wRect.setAttribute("height", 5);
+                wRect.setAttribute("fill", color);
+                wRect.onclick = selectRest;
+                svg.appendChild(wRect);
+              } else if (n.duration === "h") {
+                const hRect = document.createElementNS(svgNS, "rect");
+                hRect.setAttribute("x", x - 6); hRect.setAttribute("y", topY + 15 + restYOff);
+                hRect.setAttribute("width", 12); hRect.setAttribute("height", 5);
+                hRect.setAttribute("fill", color);
+                hRect.onclick = selectRest;
+                svg.appendChild(hRect);
+              } else {
+                const rest = document.createElementNS(svgNS, "text");
+                rest.setAttribute("x", x - 6); rest.setAttribute("y", topY + 27 + restYOff); rest.setAttribute("font-size", "25");
+                rest.setAttribute("fill", color);
+                rest.textContent = getRestGlyph(n.duration);
+                rest.onclick = selectRest;
+                svg.appendChild(rest);
+              }
 
-            const head = document.createElementNS(svgNS, "ellipse");
-            head.setAttribute("cx", x); head.setAttribute("cy", y); head.setAttribute("rx", 6.2); head.setAttribute("ry", 4.5);
-            head.setAttribute("transform", `rotate(-18 ${x} ${y})`);
-            const hollow = n.duration === "w" || n.duration === "h";
-            head.setAttribute("fill", hollow ? "#FFFFFF" : color);
-            head.setAttribute("stroke", color); head.setAttribute("stroke-width", "1.6");
-            head.onclick = (e) => {
-              e.stopPropagation();
-              state.selectedInst = instIdx; state.selectedNoteIdx = nIdx;
-              playTone(n.midi, 0.35, inst.transpose, detectFamily(inst), n.dynamic, n.artic);
-              renderAll();
-            };
-            svg.appendChild(head);
+              for (let d = 0; d < dots; d++) {
+                const rdot = document.createElementNS(svgNS, "circle");
+                rdot.setAttribute("cx", x + 11 + d * 5); rdot.setAttribute("cy", topY + 15 + restYOff); rdot.setAttribute("r", 2.1);
+                rdot.setAttribute("fill", color);
+                svg.appendChild(rdot);
+              }
+            } else {
+              // Linhas suplementares cobrindo da nota mais aguda à mais grave do acorde
+              for (let ly = topY - 10; ly >= yHighest; ly -= 10) {
+                const led = document.createElementNS(svgNS, "line");
+                led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 14); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
+                led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
+              }
+              for (let ly = topY + 50; ly <= yLowest; ly += 10) {
+                const led = document.createElementNS(svgNS, "line");
+                led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 14); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
+                led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
+              }
 
-            for (let d = 0; d < dots; d++) {
-              const dot = document.createElementNS(svgNS, "circle");
-              dot.setAttribute("cx", x + 10 + d * 5); dot.setAttribute("cy", y); dot.setAttribute("r", 2.1);
-              dot.setAttribute("fill", color); svg.appendChild(dot);
-            }
+              // Articulação no extremo oposto à haste
+              if (n.artic === "staccato") {
+                const st = document.createElementNS(svgNS, "circle");
+                st.setAttribute("cx", x); st.setAttribute("cy", stemUp ? yLowest + 10 : yHighest - 10); st.setAttribute("r", 2);
+                st.setAttribute("fill", "#1B263B"); svg.appendChild(st);
+              } else if (n.artic === "accent") {
+                const ac = document.createElementNS(svgNS, "text");
+                ac.setAttribute("x", x - 4); ac.setAttribute("y", stemUp ? yLowest + 15 : yHighest - 9); ac.setAttribute("font-size", "13");
+                ac.setAttribute("font-weight", "700"); ac.textContent = ">"; svg.appendChild(ac);
+              } else if (n.artic === "tenuto") {
+                const tn = document.createElementNS(svgNS, "line");
+                const tyArt = stemUp ? yLowest + 10 : yHighest - 10;
+                tn.setAttribute("x1", x - 5); tn.setAttribute("x2", x + 5); tn.setAttribute("y1", tyArt); tn.setAttribute("y2", tyArt);
+                tn.setAttribute("stroke", "#1B263B"); tn.setAttribute("stroke-width", "1.6"); svg.appendChild(tn);
+              }
 
-            if (n.duration !== "w") {
-              const stem = document.createElementNS(svgNS, "line");
-              const sx = stemUp ? x + 5.5 : x - 5.5;
-              stem.setAttribute("x1", sx); stem.setAttribute("x2", sx);
-              stem.setAttribute("y1", y); stem.setAttribute("y2", stemTipY);
-              stem.setAttribute("stroke", color); stem.setAttribute("stroke-width", "1.4");
-              svg.appendChild(stem);
+              // Renderiza cada cabeça de nota do acorde
+              sortedPitches.forEach((p, pIdx) => {
+                const hx = x + p.headDx;
+                const hy = p.y;
 
-              if (!beamed && flags >= 1) {
-                for (let f = 0; f < flags; f++) {
-                  const flag = document.createElementNS(svgNS, "path");
-                  const off = stemUp ? f * 5.2 : -f * 5.2;
-                  flag.setAttribute("d", stemUp
-                    ? `M ${sx} ${stemTipY + off} Q ${sx + 9} ${stemTipY + off + 5} ${sx + 6} ${stemTipY + off + 12}`
-                    : `M ${sx} ${stemTipY + off} Q ${sx + 9} ${stemTipY + off - 5} ${sx + 6} ${stemTipY + off - 12}`);
-                  flag.setAttribute("fill", "none");
-                  flag.setAttribute("stroke", color);
-                  flag.setAttribute("stroke-width", "1.5");
-                  svg.appendChild(flag);
+                const hasSharp = p.dispObj.step.includes("#");
+                const hasFlat = p.dispObj.step.includes("b");
+                const inKeySig = activeSigLetters.includes(p.dispObj.step[0]);
+                if ((hasSharp && !(effKeySig > 0 && inKeySig)) || (hasFlat && !(effKeySig < 0 && inKeySig))) {
+                  const acc = document.createElementNS(svgNS, "text");
+                  acc.setAttribute("x", x - 15 - p.accDx); acc.setAttribute("y", hy + 4); acc.setAttribute("font-size", "14");
+                  acc.textContent = hasSharp ? "♯" : "♭";
+                  svg.appendChild(acc);
+                } else if (!hasSharp && !hasFlat && inKeySig) {
+                  const nat = document.createElementNS(svgNS, "text");
+                  nat.setAttribute("x", x - 14 - p.accDx); nat.setAttribute("y", hy + 4); nat.setAttribute("font-size", "14");
+                  nat.textContent = "♮";
+                  svg.appendChild(nat);
+                }
+
+                if (p.tie || (n.tie && pIdx === sortedPitches.length - 1)) {
+                  const tiePath = document.createElementNS(svgNS, "path");
+                  const curveDir = (pIdx === 0 && sortedPitches.length > 1) || !stemUp ? 1 : -1;
+                  const ty = hy + curveDir * 7;
+                  tiePath.setAttribute("d", `M ${hx + 3} ${ty} Q ${hx + 14} ${ty + curveDir * 10} ${hx + 25} ${ty}`);
+                  tiePath.setAttribute("fill", "none");
+                  tiePath.setAttribute("stroke", "#1B263B");
+                  tiePath.setAttribute("stroke-width", "1.4");
+                  svg.appendChild(tiePath);
+                }
+
+                const head = document.createElementNS(svgNS, "ellipse");
+                head.setAttribute("cx", hx); head.setAttribute("cy", hy); head.setAttribute("rx", 6.2); head.setAttribute("ry", 4.5);
+                head.setAttribute("transform", `rotate(-18 ${hx} ${hy})`);
+                const hollow = n.duration === "w" || n.duration === "h";
+                head.setAttribute("fill", hollow ? "#FFFFFF" : color);
+                head.setAttribute("stroke", color); head.setAttribute("stroke-width", "1.6");
+                head.onclick = (e) => {
+                  e.stopPropagation();
+                  if (e.shiftKey || state.chordMode) {
+                    state.selectedInst = instIdx;
+                    state.selectedNoteIdx = nIdx;
+                    state.activeVoice = voiceNum;
+                    togglePitchInChord(n, p.midi);
+                    return;
+                  }
+                  state.selectedInst = instIdx;
+                  state.selectedNoteIdx = nIdx;
+                  state.activeVoice = voiceNum;
+                  playChord(sortedPitches, 0.38, inst.transpose, detectFamily(inst), n.dynamic, n.artic);
+                  renderAll();
+                };
+                svg.appendChild(head);
+
+                for (let d = 0; d < dots; d++) {
+                  const dot = document.createElementNS(svgNS, "circle");
+                  dot.setAttribute("cx", Math.max(x, hx) + 10 + d * 5); dot.setAttribute("cy", hy); dot.setAttribute("r", 2.1);
+                  dot.setAttribute("fill", color); svg.appendChild(dot);
+                }
+              });
+
+              // Haste única conectando do extremo da base até stemTipY
+              if (n.duration !== "w") {
+                const stem = document.createElementNS(svgNS, "line");
+                const sx = stemUp ? x + 5.5 : x - 5.5;
+                stem.setAttribute("x1", sx); stem.setAttribute("x2", sx);
+                stem.setAttribute("y1", stemBaseY); stem.setAttribute("y2", stemTipY);
+                stem.setAttribute("stroke", color); stem.setAttribute("stroke-width", "1.4");
+                svg.appendChild(stem);
+
+                if (!beamed && flags >= 1) {
+                  for (let f = 0; f < flags; f++) {
+                    const flag = document.createElementNS(svgNS, "path");
+                    const off = stemUp ? f * 5.2 : -f * 5.2;
+                    flag.setAttribute("d", stemUp
+                      ? `M ${sx} ${stemTipY + off} Q ${sx + 9} ${stemTipY + off + 5} ${sx + 6} ${stemTipY + off + 12}`
+                      : `M ${sx} ${stemTipY + off} Q ${sx + 9} ${stemTipY + off - 5} ${sx + 6} ${stemTipY + off - 12}`);
+                    flag.setAttribute("fill", "none");
+                    flag.setAttribute("stroke", color);
+                    flag.setAttribute("stroke-width", "1.5");
+                    svg.appendChild(flag);
+                  }
                 }
               }
             }
-          }
 
-          if (n.lyric) {
-            const lyr = document.createElementNS(svgNS, "text");
-            lyr.setAttribute("x", x - 8); lyr.setAttribute("y", 154); lyr.setAttribute("font-size", "12"); lyr.textContent = n.lyric;
-            svg.appendChild(lyr);
-          }
-        });
-
-        // Desenha barras de ligação (beams) até 4 barras (semifusas)
-        beamGroups.forEach(grp => {
-          const first = grp[0], last = grp[grp.length - 1];
-          const x1 = first.stemUp ? first.x + 5.5 : first.x - 5.5;
-          const x2 = last.stemUp ? last.x + 5.5 : last.x - 5.5;
-          const yBeam = first.stemTipY;
-          const dir = first.stemUp ? 1 : -1;
-
-          const beam1 = document.createElementNS(svgNS, "line");
-          beam1.setAttribute("x1", x1); beam1.setAttribute("x2", x2);
-          beam1.setAttribute("y1", yBeam); beam1.setAttribute("y2", yBeam);
-          beam1.setAttribute("stroke", "#1B263B"); beam1.setAttribute("stroke-width", "3.0");
-          svg.appendChild(beam1);
-
-          for (let level = 2; level <= 4; level++) {
-            const yOff = yBeam + dir * (level - 1) * 4.5;
-            for (let i = 0; i < grp.length; i++) {
-              if (grp[i].flags < level) continue;
-              const gx = grp[i].stemUp ? grp[i].x + 5.5 : grp[i].x - 5.5;
-              let bx1 = gx, bx2 = gx;
-              if (i + 1 < grp.length && grp[i + 1].flags >= level) {
-                bx2 = grp[i + 1].stemUp ? grp[i + 1].x + 5.5 : grp[i + 1].x - 5.5;
-              } else if (i > 0 && grp[i - 1].flags >= level) {
-                continue;
-              } else if (i + 1 < grp.length) {
-                bx2 = gx + 8;
-              } else {
-                bx1 = gx - 8;
-              }
-              const subBeam = document.createElementNS(svgNS, "line");
-              subBeam.setAttribute("x1", bx1); subBeam.setAttribute("x2", bx2);
-              subBeam.setAttribute("y1", yOff); subBeam.setAttribute("y2", yOff);
-              subBeam.setAttribute("stroke", "#1B263B"); subBeam.setAttribute("stroke-width", "2.4");
-              svg.appendChild(subBeam);
+            if (n.lyric) {
+              const lyr = document.createElementNS(svgNS, "text");
+              lyr.setAttribute("x", x - 8); lyr.setAttribute("y", 156); lyr.setAttribute("font-size", "12"); lyr.textContent = n.lyric;
+              svg.appendChild(lyr);
             }
-          }
-        });
+          });
 
-        // Desenha números e colchetes de Quiálteras (3, 5, 6)
-        tupletGroups.forEach(tGrp => {
-          const first = tGrp[0], last = tGrp[tGrp.length - 1];
-          const numTxt = String(first.n.tuplet.actual);
-          const midX = (first.x + last.x) / 2;
-          const allBeamedTogether = tGrp.length >= 2 && tGrp.every(g => g.beamed && g.stemTipY === first.stemTipY);
-          const yBracket = first.stemUp
-            ? Math.min(...tGrp.map(g => g.stemTipY)) - 8
-            : Math.max(...tGrp.map(g => g.stemTipY)) + 13;
+          // Barras de ligação (beams)
+          beamGroups.forEach(grp => {
+            const first = grp[0], last = grp[grp.length - 1];
+            const x1 = first.stemUp ? first.x + 5.5 : first.x - 5.5;
+            const x2 = last.stemUp ? last.x + 5.5 : last.x - 5.5;
+            const yBeam = first.stemTipY;
+            const dir = first.stemUp ? 1 : -1;
 
-          if (!allBeamedTogether && tGrp.length >= 2) {
-            const lx = first.x - 6, rx = last.x + 6;
-            const hook = first.stemUp ? 4 : -4;
-            const bPath = document.createElementNS(svgNS, "path");
-            bPath.setAttribute("d", `M ${lx} ${yBracket + hook} L ${lx} ${yBracket} L ${midX - 8} ${yBracket} M ${midX + 8} ${yBracket} L ${rx} ${yBracket} L ${rx} ${yBracket + hook}`);
-            bPath.setAttribute("fill", "none");
-            bPath.setAttribute("stroke", "#1B263B");
-            bPath.setAttribute("stroke-width", "1.1");
-            svg.appendChild(bPath);
-          }
+            const beam1 = document.createElementNS(svgNS, "line");
+            beam1.setAttribute("x1", x1); beam1.setAttribute("x2", x2);
+            beam1.setAttribute("y1", yBeam); beam1.setAttribute("y2", yBeam);
+            beam1.setAttribute("stroke", "#1B263B"); beam1.setAttribute("stroke-width", "3.0");
+            svg.appendChild(beam1);
 
-          const tLabel = document.createElementNS(svgNS, "text");
-          tLabel.setAttribute("x", midX);
-          tLabel.setAttribute("y", yBracket + (first.stemUp ? 3 : 4));
-          tLabel.setAttribute("text-anchor", "middle");
-          tLabel.setAttribute("font-size", "11.5");
-          tLabel.setAttribute("font-weight", "700");
-          tLabel.setAttribute("font-style", "italic");
-          tLabel.setAttribute("fill", "#1B263B");
-          tLabel.textContent = numTxt;
-          svg.appendChild(tLabel);
+            for (let level = 2; level <= 4; level++) {
+              const yOff = yBeam + dir * (level - 1) * 4.5;
+              for (let i = 0; i < grp.length; i++) {
+                if (grp[i].flags < level) continue;
+                const gx = grp[i].stemUp ? grp[i].x + 5.5 : grp[i].x - 5.5;
+                let bx1 = gx, bx2 = gx;
+                if (i + 1 < grp.length && grp[i + 1].flags >= level) {
+                  bx2 = grp[i + 1].stemUp ? grp[i + 1].x + 5.5 : grp[i + 1].x - 5.5;
+                } else if (i > 0 && grp[i - 1].flags >= level) {
+                  continue;
+                } else if (i + 1 < grp.length) {
+                  bx2 = gx + 8;
+                } else {
+                  bx1 = gx - 8;
+                }
+                const subBeam = document.createElementNS(svgNS, "line");
+                subBeam.setAttribute("x1", bx1); subBeam.setAttribute("x2", bx2);
+                subBeam.setAttribute("y1", yOff); subBeam.setAttribute("y2", yOff);
+                subBeam.setAttribute("stroke", "#1B263B"); subBeam.setAttribute("stroke-width", "2.4");
+                svg.appendChild(subBeam);
+              }
+            }
+          });
+
+          // Quiálteras
+          tupletGroups.forEach(tGrp => {
+            const first = tGrp[0], last = tGrp[tGrp.length - 1];
+            const numTxt = String(first.n.tuplet.actual);
+            const midX = (first.x + last.x) / 2;
+            const allBeamedTogether = tGrp.length >= 2 && tGrp.every(g => g.beamed && g.stemTipY === first.stemTipY);
+            const yBracket = first.stemUp
+              ? Math.min(...tGrp.map(g => g.stemTipY)) - 8
+              : Math.max(...tGrp.map(g => g.stemTipY)) + 13;
+
+            if (!allBeamedTogether && tGrp.length >= 2) {
+              const lx = first.x - 6, rx = last.x + 6;
+              const hook = first.stemUp ? 4 : -4;
+              const bPath = document.createElementNS(svgNS, "path");
+              bPath.setAttribute("d", `M ${lx} ${yBracket + hook} L ${lx} ${yBracket} L ${midX - 8} ${yBracket} M ${midX + 8} ${yBracket} L ${rx} ${yBracket} L ${rx} ${yBracket + hook}`);
+              bPath.setAttribute("fill", "none");
+              bPath.setAttribute("stroke", "#1B263B");
+              bPath.setAttribute("stroke-width", "1.1");
+              svg.appendChild(bPath);
+            }
+
+            const tLabel = document.createElementNS(svgNS, "text");
+            tLabel.setAttribute("x", midX);
+            tLabel.setAttribute("y", yBracket + (first.stemUp ? 3 : 4));
+            tLabel.setAttribute("text-anchor", "middle");
+            tLabel.setAttribute("font-size", "11.5");
+            tLabel.setAttribute("font-weight", "700");
+            tLabel.setAttribute("font-style", "italic");
+            tLabel.setAttribute("fill", "#1B263B");
+            tLabel.textContent = numTxt;
+            svg.appendChild(tLabel);
+          });
         });
 
         const barX = curX + mWidth - 6;
@@ -1273,7 +1457,7 @@ function renderScore() {
 
       svg.onclick = (e) => {
         const rect = svg.getBoundingClientRect();
-        const clickY = (e.clientY - rect.top) * (182 / rect.height);
+        const clickY = (e.clientY - rect.top) * (184 / rect.height);
         const targetDiatonic = topLineDiatonic - Math.round((clickY - topY) / stepPx);
         const octave = Math.floor(targetDiatonic / 7);
         const stepName = REV_DIATONIC[((targetDiatonic % 7) + 7) % 7];
@@ -1282,7 +1466,7 @@ function renderScore() {
         if (effKeySig < 0 && activeSigLetters.includes(stepName)) midi -= 1;
         if (!state.transposedView) midi += inst.transpose;
         state.selectedInst = instIdx;
-        inserirNotaMidi(midi);
+        inserirNotaMidi(midi, e.shiftKey);
       };
 
       block.appendChild(svg);
@@ -1291,10 +1475,36 @@ function renderScore() {
   });
 }
 
+function togglePitchInChord(ev, midi) {
+  const inst = state.instruments[state.selectedInst];
+  const useFlats = getEffectiveKeySig(inst) < 0;
+  pushHistory();
+  if (!ev.pitches) ev.pitches = [];
+  const existIdx = ev.pitches.findIndex(p => p.midi === midi);
+  if (existIdx >= 0) {
+    if (ev.pitches.length > 1) {
+      ev.pitches.splice(existIdx, 1);
+    }
+  } else {
+    const nBase = midiToNote(midi, useFlats);
+    const alter = nBase.step.includes("#") ? 1 : (nBase.step.includes("b") ? -1 : 0);
+    ev.pitches.push({ ...nBase, alter, tie: false });
+  }
+  syncEventRootFromPitches(ev);
+  playChord(ev.pitches, 0.35, inst.transpose, detectFamily(inst), ev.dynamic, ev.artic);
+  renderAll();
+}
+
 function inserirEventoNaPartitura(eventoObj) {
   pushHistory();
   const inst = state.instruments[state.selectedInst];
-  if (state.insertAfterSelected && state.selectedNoteIdx !== null && inst.notes[state.selectedNoteIdx]) {
+  eventoObj.voice = state.activeVoice || 1;
+  if (
+    state.insertAfterSelected &&
+    state.selectedNoteIdx !== null &&
+    inst.notes[state.selectedNoteIdx] &&
+    (inst.notes[state.selectedNoteIdx].voice || 1) === eventoObj.voice
+  ) {
     const targetIdx = state.selectedNoteIdx + 1;
     inst.notes.splice(targetIdx, 0, eventoObj);
     state.selectedNoteIdx = targetIdx;
@@ -1304,8 +1514,19 @@ function inserirEventoNaPartitura(eventoObj) {
   }
 }
 
-function inserirNotaMidi(midi) {
+function inserirNotaMidi(midi, forceChord = false) {
   const inst = state.instruments[state.selectedInst];
+  const activeV = state.activeVoice || 1;
+
+  // Empilha nota no acorde selecionado se Modo Acorde ou Shift+Clique estiver ativo
+  if ((state.chordMode || forceChord) && state.selectedNoteIdx !== null && inst.notes[state.selectedNoteIdx]) {
+    const selEv = inst.notes[state.selectedNoteIdx];
+    if (!selEv.isRest && (selEv.voice || 1) === activeV) {
+      togglePitchInChord(selEv, midi);
+      return;
+    }
+  }
+
   const useFlats = getEffectiveKeySig(inst) < 0;
   const noteBase = midiToNote(midi, useFlats);
   const alter = noteBase.step.includes("#") ? 1 : (noteBase.step.includes("b") ? -1 : 0);
@@ -1315,7 +1536,7 @@ function inserirNotaMidi(midi) {
     dots: state.activeDots,
     dotted: state.activeDots > 0,
     tuplet: state.activeTuplet ? { ...state.activeTuplet } : null,
-    voice: 1,
+    voice: activeV,
     pitches: [{ ...noteBase, alter, tie: false }],
     isRest: false,
     chord: "",
@@ -1325,7 +1546,7 @@ function inserirNotaMidi(midi) {
     tie: false
   });
   inserirEventoNaPartitura(ev);
-  playTone(midi, 0.35, inst.transpose, detectFamily(inst));
+  playChord(ev.pitches, 0.35, inst.transpose, detectFamily(inst));
   renderAll();
 }
 
@@ -1338,6 +1559,7 @@ function inserirPausa() {
     dots: state.activeDots,
     dotted: state.activeDots > 0,
     tuplet: state.activeTuplet ? { ...state.activeTuplet } : null,
+    voice: state.activeVoice || 1,
     isRest: true,
     chord: "",
     lyric: "",
@@ -1368,13 +1590,16 @@ function moverTomSelecionado(semitons) {
   const n = inst.notes[state.selectedNoteIdx];
   if (n.isRest) return;
   pushHistory();
-  Object.assign(n, midiToNote(n.midi + semitons, getEffectiveKeySig(inst) < 0));
-  if (n.pitches && n.pitches[0]) {
-    n.pitches[0].midi = n.midi;
-    n.pitches[0].step = n.step;
-    n.pitches[0].octave = n.octave;
-  }
-  playTone(n.midi, 0.28, inst.transpose, detectFamily(inst), n.dynamic, n.artic);
+  const useFlats = getEffectiveKeySig(inst) < 0;
+  n.pitches.forEach(p => {
+    const moved = midiToNote(p.midi + semitons, useFlats);
+    p.midi = moved.midi;
+    p.step = moved.step;
+    p.octave = moved.octave;
+    p.alter = moved.step.includes("#") ? 1 : (moved.step.includes("b") ? -1 : 0);
+  });
+  syncEventRootFromPitches(n);
+  playChord(n.pitches, 0.3, inst.transpose, detectFamily(inst), n.dynamic, n.artic);
   renderScore();
 }
 
@@ -1408,9 +1633,8 @@ function cycleDot() {
 }
 
 function setTupletMode(val) {
-  if (!val) {
-    state.activeTuplet = null;
-  } else {
+  if (!val) state.activeTuplet = null;
+  else {
     const [actual, normal] = val.split(":").map(Number);
     state.activeTuplet = { actual, normal };
   }
@@ -1441,7 +1665,7 @@ function toggleTransposedView() {
 function adicionarInstrumento() {
   pushHistory();
   const [name, clef, transp, family] = document.getElementById("newInstSelect").value.split("|");
-  state.instruments.push({ name, clef, transpose: Number(transp), family, muted: false, solo: false, notes: criarCompassosVazios(8, state.timeSig || "4/4") });
+  state.instruments.push({ name, clef, transpose: Number(transp), family, muted: false, solo: false, notes: criarCompassosVazios(8, state.timeSig || "4/4", 1) });
   state.selectedInst = state.instruments.length - 1;
   state.selectedNoteIdx = null;
   renderAll();
@@ -1453,24 +1677,19 @@ function removerInst(idx) {
   state.selectedNoteIdx = null;
   renderAll();
 }
-function toggleMute(idx) {
-  state.instruments[idx].muted = !state.instruments[idx].muted;
-  renderSidebar();
-}
-function toggleSolo(idx) {
-  state.instruments[idx].solo = !state.instruments[idx].solo;
-  renderSidebar();
-}
+function toggleMute(idx) { state.instruments[idx].muted = !state.instruments[idx].muted; renderSidebar(); }
+function toggleSolo(idx) { state.instruments[idx].solo = !state.instruments[idx].solo; renderSidebar(); }
+
 function toggleLigaduraSelecionada() {
   const inst = state.instruments[state.selectedInst];
   const idx = state.selectedNoteIdx ?? inst.notes.length - 1;
   if (idx < 0 || !inst.notes[idx] || inst.notes[idx].isRest) return;
   pushHistory();
-  inst.notes[idx].tie = !inst.notes[idx].tie;
-  if (inst.notes[idx].pitches && inst.notes[idx].pitches[0]) {
-    inst.notes[idx].pitches[0].tie = inst.notes[idx].tie;
-  }
-  document.getElementById("dbStatus").textContent = inst.notes[idx].tie ? "⌒ Ligadura ativada (sustentação contínua)" : "Ligadura removida";
+  const n = inst.notes[idx];
+  const nextTie = !n.tie;
+  n.tie = nextTie;
+  if (n.pitches) n.pitches.forEach(p => { p.tie = nextTie; });
+  document.getElementById("dbStatus").textContent = nextTie ? "⌒ Ligadura ativada (sustentação contínua)" : "Ligadura removida";
   renderScore();
 }
 function editarArticulacaoSelecionada() {
@@ -1507,11 +1726,11 @@ function editarLetraSelecionada() {
   if (val !== null) { pushHistory(); inst.notes[idx].lyric = val; renderScore(); }
 }
 
-// MusicXML com suporte a 960 TPQ, duplo ponto, quiálteras e ligaduras
+// MusicXML Polifônico (<chord/> e <voice>)
 function escXml(str) { return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 function exportarMusicXML() {
   const titulo = document.getElementById("scoreTitle").value || state.titulo || "Partitura Iza";
-  const divisions = 240; // 1 semínima = 240 divisions (960 / 4)
+  const divisions = 240;
   const typeNames = { w: "whole", h: "half", q: "quarter", "8": "eighth", "16": "16th", "32": "32nd", "64": "64th" };
   let partListXml = "", partsXml = "";
 
@@ -1520,10 +1739,10 @@ function exportarMusicXML() {
     partListXml += `<score-part id="${pid}"><part-name>${escXml(inst.name)}</part-name></score-part>\n`;
     const sign = inst.clef === "bass" ? "F" : "G", line = inst.clef === "bass" ? "4" : "2", fifths = state.keySig || 0;
     const transpXml = inst.transpose !== 0 ? `<transpose><diatonic>${Math.round(inst.transpose * 7 / 12)}</diatonic><chromatic>-${inst.transpose}</chromatic></transpose>` : "";
-    const measures = buildMeasures(inst.notes);
+    const measures = buildMeasuresAllVoices(inst.notes);
 
     partsXml += `<part id="${pid}">\n`;
-    let prevTied = false;
+    const prevTiedByVoicePitch = { 1: new Set(), 2: new Set() };
 
     measures.forEach((mObj, mIdx) => {
       const mNum = mIdx + 1;
@@ -1540,41 +1759,58 @@ function exportarMusicXML() {
         partsXml += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${state.bpm}</per-minute></metronome></direction-type><sound tempo="${state.bpm}"/></direction>\n`;
       }
 
-      mObj.items.forEach(({ n, ticks }) => {
-        const d = Math.max(1, Math.round(ticks / 4));
-        const dots = n.dots !== undefined ? n.dots : (n.dotted ? 1 : 0);
-        if (n.chord) {
-          const rootStep = n.chord[0].toUpperCase();
-          const rootAlter = n.chord[1] === "#" ? 1 : (n.chord[1] === "b" ? -1 : 0);
-          partsXml += `<harmony><root><root-step>${rootStep}</root-step>${rootAlter !== 0 ? `<root-alter>${rootAlter}</root-alter>` : ""}</root><kind>${n.chord.includes("m") && !n.chord.includes("7M") ? "minor" : "major"}</kind></harmony>\n`;
+      [1, 2].forEach(voiceNum => {
+        const vStream = voiceNum === 1 ? mObj.v1 : mObj.v2;
+        if (!vStream.items.length) return;
+        if (voiceNum === 2 && mObj.v1.ticks > 0) {
+          partsXml += `<backup><duration>${Math.max(1, Math.round(mObj.v1.ticks / 4))}</duration></backup>\n`;
         }
-        if (n.dynamic) partsXml += `<direction placement="below"><direction-type><dynamics><${escXml(n.dynamic)}/></dynamics></direction-type></direction>\n`;
-        partsXml += `<note>`;
-        if (n.isRest) {
-          partsXml += `<rest/>`;
-          prevTied = false;
-        } else {
-          const nObj = midiToNote(n.midi - inst.transpose, (state.keySig || 0) < 0);
-          const alter = nObj.step.includes("#") ? 1 : (nObj.step.includes("b") ? -1 : 0);
-          partsXml += `<pitch><step>${nObj.step[0]}</step>${alter !== 0 ? `<alter>${alter}</alter>` : ""}<octave>${nObj.octave}</octave></pitch>`;
-        }
-        partsXml += `<duration>${d}</duration>`;
-        if (!n.isRest && prevTied) partsXml += `<tie type="stop"/>`;
-        if (!n.isRest && n.tie) partsXml += `<tie type="start"/>`;
-        partsXml += `<type>${typeNames[n.duration] || "quarter"}</type>`;
-        for (let dt = 0; dt < dots; dt++) partsXml += `<dot/>`;
-        if (n.tuplet) {
-          partsXml += `<time-modification><actual-notes>${n.tuplet.actual}</actual-notes><normal-notes>${n.tuplet.normal}</normal-notes></time-modification>`;
-        }
-        let notations = "";
-        if (!n.isRest && prevTied) notations += `<tied type="stop"/>`;
-        if (!n.isRest && n.tie) notations += `<tied type="start"/>`;
-        if (n.artic) notations += `<articulations><${n.artic}/></articulations>`;
-        if (notations) partsXml += `<notations>${notations}</notations>`;
-        if (n.lyric) partsXml += `<lyric><syllabic>single</syllabic><text>${escXml(n.lyric)}</text></lyric>`;
-        partsXml += `</note>\n`;
-        prevTied = !n.isRest && Boolean(n.tie);
+
+        vStream.items.forEach(({ n, ticks }) => {
+          const d = Math.max(1, Math.round(ticks / 4));
+          const dots = n.dots !== undefined ? n.dots : (n.dotted ? 1 : 0);
+          if (n.chord) {
+            const rootStep = n.chord[0].toUpperCase();
+            const rootAlter = n.chord[1] === "#" ? 1 : (n.chord[1] === "b" ? -1 : 0);
+            partsXml += `<harmony><root><root-step>${rootStep}</root-step>${rootAlter !== 0 ? `<root-alter>${rootAlter}</root-alter>` : ""}</root><kind>${n.chord.includes("m") && !n.chord.includes("7M") ? "minor" : "major"}</kind></harmony>\n`;
+          }
+          if (n.dynamic) partsXml += `<direction placement="below"><direction-type><dynamics><${escXml(n.dynamic)}/></dynamics></direction-type></direction>\n`;
+
+          if (n.isRest) {
+            prevTiedByVoicePitch[voiceNum].clear();
+            partsXml += `<note><rest/><duration>${d}</duration><voice>${voiceNum}</voice><type>${typeNames[n.duration] || "quarter"}</type>`;
+            for (let dt = 0; dt < dots; dt++) partsXml += `<dot/>`;
+            if (n.tuplet) partsXml += `<time-modification><actual-notes>${n.tuplet.actual}</actual-notes><normal-notes>${n.tuplet.normal}</normal-notes></time-modification>`;
+            partsXml += `</note>\n`;
+          } else {
+            const pitches = n.pitches && n.pitches.length ? n.pitches : [{ midi: n.midi, tie: n.tie }];
+            const nextTiedSet = new Set();
+            pitches.forEach((p, pIdx) => {
+              const nObj = midiToNote(p.midi - inst.transpose, (state.keySig || 0) < 0);
+              const alter = nObj.step.includes("#") ? 1 : (nObj.step.includes("b") ? -1 : 0);
+              const wasTied = prevTiedByVoicePitch[voiceNum].has(p.midi);
+              const startsTie = Boolean(p.tie || n.tie);
+              if (startsTie) nextTiedSet.add(p.midi);
+
+              partsXml += `<note>${pIdx > 0 ? "<chord/>" : ""}<pitch><step>${nObj.step[0]}</step>${alter !== 0 ? `<alter>${alter}</alter>` : ""}<octave>${nObj.octave}</octave></pitch><duration>${d}</duration>`;
+              if (wasTied) partsXml += `<tie type="stop"/>`;
+              if (startsTie) partsXml += `<tie type="start"/>`;
+              partsXml += `<voice>${voiceNum}</voice><type>${typeNames[n.duration] || "quarter"}</type>`;
+              for (let dt = 0; dt < dots; dt++) partsXml += `<dot/>`;
+              if (n.tuplet) partsXml += `<time-modification><actual-notes>${n.tuplet.actual}</actual-notes><normal-notes>${n.tuplet.normal}</normal-notes></time-modification>`;
+              let notations = "";
+              if (wasTied) notations += `<tied type="stop"/>`;
+              if (startsTie) notations += `<tied type="start"/>`;
+              if (pIdx === 0 && n.artic) notations += `<articulations><${n.artic}/></articulations>`;
+              if (notations) partsXml += `<notations>${notations}</notations>`;
+              if (pIdx === 0 && n.lyric) partsXml += `<lyric><syllabic>single</syllabic><text>${escXml(n.lyric)}</text></lyric>`;
+              partsXml += `</note>\n`;
+            });
+            prevTiedByVoicePitch[voiceNum] = nextTiedSet;
+          }
+        });
       });
+
       partsXml += `</measure>\n`;
     });
     partsXml += `</part>\n`;
@@ -1583,7 +1819,7 @@ function exportarMusicXML() {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="3.1">\n  <work><work-title>${escXml(titulo)}</work-title></work>\n  <identification><creator type="composer">${escXml(state.compositor)}</creator><encoding><software>Iza Estudio Orquestral</software></encoding></identification>\n  <part-list>\n${partListXml}  </part-list>\n${partsXml}</score-partwise>`;
   const blob = new Blob([xml], { type: "application/vnd.recordare.musicxml+xml" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Iza_${titulo.replace(/\s+/g, "_")}.musicxml`; a.click();
-  document.getElementById("dbStatus").textContent = "✓ MusicXML exportado";
+  document.getElementById("dbStatus").textContent = "✓ MusicXML polifônico exportado";
 }
 
 function importarMusicXML(event) {
@@ -1612,6 +1848,7 @@ function importarMusicXML(event) {
         const clef = (partEl.querySelector("clef > sign")?.textContent || "G") === "F" ? "bass" : "treble";
         const transpose = Math.abs(Number(partEl.querySelector("transpose > chromatic")?.textContent || 0));
         const notes = [];
+        const lastEventByVoice = { 1: null, 2: null };
         let pendingChord = "", pendingDyn = "";
 
         partEl.querySelectorAll("measure").forEach((mEl, mIdx) => {
@@ -1632,7 +1869,9 @@ function importarMusicXML(event) {
               const dynNode = child.querySelector("dynamics > *");
               if (dynNode) pendingDyn = dynNode.tagName;
             } else if (child.tagName === "note") {
-              if (child.querySelector("chord")) return;
+              const rawVoice = Number(child.querySelector("voice")?.textContent || 1);
+              const voice = rawVoice >= 2 ? 2 : 1;
+              const isChordTag = Boolean(child.querySelector("chord"));
               const duration = typeMap[child.querySelector("type")?.textContent || "quarter"] || "q";
               const dots = Math.min(2, child.querySelectorAll("dot").length);
               const actual = Number(child.querySelector("time-modification > actual-notes")?.textContent || 0);
@@ -1641,12 +1880,26 @@ function importarMusicXML(event) {
               const tieStart = Array.from(child.querySelectorAll("tie")).some(t => t.getAttribute("type") === "start");
               const lyric = child.querySelector("lyric > text")?.textContent || "";
               const artic = child.querySelector("staccato") ? "staccato" : (child.querySelector("accent") ? "accent" : (child.querySelector("tenuto") ? "tenuto" : ""));
+
               if (child.querySelector("rest")) {
-                notes.push(migrarEvento({ midi: 71, step: "B", octave: 4, duration, dots, tuplet, isRest: true, chord: pendingChord, lyric, dynamic: pendingDyn, artic: "", tie: false }));
+                const ev = migrarEvento({ midi: 71, step: "B", octave: 4, duration, dots, tuplet, voice, isRest: true, chord: pendingChord, lyric, dynamic: pendingDyn, artic: "", tie: false });
+                notes.push(ev);
+                lastEventByVoice[voice] = ev;
               } else {
                 const step = child.querySelector("pitch > step")?.textContent || "C";
-                const alter = Number(child.querySelector("pitch > alter")?.textContent || 0), octave = Number(child.querySelector("pitch > octave")?.textContent || 4);
-                notes.push(migrarEvento({ ...midiToNote((octave + 1) * 12 + (stepBase[step] || 0) + alter + transpose, state.keySig < 0), duration, dots, tuplet, isRest: false, chord: pendingChord, lyric, dynamic: pendingDyn, artic, tie: tieStart }));
+                const alter = Number(child.querySelector("pitch > alter")?.textContent || 0);
+                const octave = Number(child.querySelector("pitch > octave")?.textContent || 4);
+                const nObj = midiToNote((octave + 1) * 12 + (stepBase[step] || 0) + alter + transpose, state.keySig < 0);
+                const pitchItem = normalizePitchObj({ ...nObj, tie: tieStart }, tieStart);
+
+                if (isChordTag && lastEventByVoice[voice] && !lastEventByVoice[voice].isRest) {
+                  lastEventByVoice[voice].pitches.push(pitchItem);
+                  syncEventRootFromPitches(lastEventByVoice[voice]);
+                } else {
+                  const ev = migrarEvento({ ...nObj, duration, dots, tuplet, voice, pitches: [pitchItem], isRest: false, chord: pendingChord, lyric, dynamic: pendingDyn, artic, tie: tieStart });
+                  notes.push(ev);
+                  lastEventByVoice[voice] = ev;
+                }
               }
               pendingChord = ""; pendingDyn = "";
             }
@@ -1658,7 +1911,7 @@ function importarMusicXML(event) {
         pushHistory();
         state.dbId = null; state.titulo = workTitle; document.getElementById("scoreTitle").value = state.titulo;
         state.instruments = novasPartes; state.selectedInst = 0; state.selectedNoteIdx = null;
-        buildPiano(); renderAll(); document.getElementById("dbStatus").textContent = "✓ MusicXML importado";
+        buildPiano(); renderAll(); document.getElementById("dbStatus").textContent = "✓ MusicXML polifônico importado";
       }
     } catch (err) { alert("Erro ao ler MusicXML: " + err.message); }
     event.target.value = "";
@@ -1666,7 +1919,7 @@ function importarMusicXML(event) {
   reader.readAsText(file);
 }
 
-// MIDI com suporte exato a 960 TPQ e ligadura real
+// MIDI Polifônico
 function writeVarLen(val) { let bytes = [val & 0x7F]; while ((val >>= 7) > 0) bytes.unshift((val & 0x7F) | 0x80); return bytes; }
 function getGMPatch(inst) {
   const n = inst.name.toLowerCase();
@@ -1681,38 +1934,57 @@ function exportarMIDI() {
   const tpq = 480, tracks = [];
   const mpqn = Math.round(60000000 / Math.max(40, state.bpm));
   tracks.push([0x00, 0xFF, 0x51, 0x03, (mpqn >> 16) & 0xFF, (mpqn >> 8) & 0xFF, mpqn & 0xFF, 0x00, 0xFF, 0x2F, 0x00]);
+
   state.instruments.forEach((inst, idx) => {
-    const ch = idx % 15, midiCh = ch >= 9 ? ch + 1 : ch, evs = [0x00, 0xC0 | midiCh, getGMPatch(inst)];
-    let pendingRestTicks = 0;
-    for (let i = 0; i < inst.notes.length; i++) {
-      const n = inst.notes[i];
-      const ticks = Math.round(calcEventTicks(n) / 2); // 960 TPQ -> 480 TPQ MIDI
-      if (n.isRest) {
-        pendingRestTicks += ticks;
-      } else {
-        let totalTicks = ticks;
-        while (n.tie && i + 1 < inst.notes.length && !inst.notes[i + 1].isRest && inst.notes[i + 1].midi === n.midi) {
-          i++;
-          totalTicks += Math.round(calcEventTicks(inst.notes[i]) / 2);
-          if (!inst.notes[i].tie) break;
+    const ch = idx % 15, midiCh = ch >= 9 ? ch + 1 : ch;
+    const rawMidiEvents = [];
+
+    [1, 2].forEach(voiceNum => {
+      const vNotes = inst.notes.filter(n => (n.voice || 1) === voiceNum);
+      let absTick = 0;
+      for (let i = 0; i < vNotes.length; i++) {
+        const n = vNotes[i];
+        const ticks = Math.round(calcEventTicks(n) / 2);
+        if (!n.isRest) {
+          let totalTicks = ticks;
+          while (n.tie && i + 1 < vNotes.length && !vNotes[i + 1].isRest && vNotes[i + 1].midi === n.midi) {
+            i++;
+            totalTicks += Math.round(calcEventTicks(vNotes[i]) / 2);
+            if (!vNotes[i].tie) break;
+          }
+          let vel = ({ pp: 45, p: 60, mp: 75, mf: 92, f: 110, ff: 124 })[n.dynamic] || 92;
+          if (n.artic === "accent") vel = Math.min(127, vel + 16);
+          const gateTicks = n.artic === "staccato" ? Math.max(40, Math.round(totalTicks * 0.45)) : Math.max(10, totalTicks - 10);
+          const pitches = n.pitches && n.pitches.length ? n.pitches : [{ midi: n.midi }];
+          pitches.forEach(p => {
+            const pitch = Math.max(24, Math.min(108, p.midi - inst.transpose));
+            rawMidiEvents.push({ tick: absTick, type: 0x90 | midiCh, d1: pitch, d2: vel });
+            rawMidiEvents.push({ tick: absTick + gateTicks, type: 0x80 | midiCh, d1: pitch, d2: 0 });
+          });
         }
-        const pitch = Math.max(24, Math.min(108, n.midi - inst.transpose));
-        let vel = ({ pp: 45, p: 60, mp: 75, mf: 92, f: 110, ff: 124 })[n.dynamic] || 92;
-        if (n.artic === "accent") vel = Math.min(127, vel + 16);
-        const gateTicks = n.artic === "staccato" ? Math.max(40, Math.round(totalTicks * 0.45)) : Math.max(10, totalTicks - 10);
-        evs.push(...writeVarLen(pendingRestTicks), 0x90 | midiCh, pitch, vel, ...writeVarLen(gateTicks), 0x80 | midiCh, pitch, 0x00);
-        pendingRestTicks = Math.max(0, totalTicks - gateTicks);
+        absTick += ticks;
       }
-    }
-    evs.push(0x00, 0xFF, 0x2F, 0x00); tracks.push(evs);
+    });
+
+    rawMidiEvents.sort((a, b) => a.tick - b.tick || ((a.type & 0xF0) === 0x80 ? -1 : 1));
+    const evs = [0x00, 0xC0 | midiCh, getGMPatch(inst)];
+    let prevTick = 0;
+    rawMidiEvents.forEach(me => {
+      evs.push(...writeVarLen(Math.max(0, me.tick - prevTick)), me.type, me.d1, me.d2);
+      prevTick = me.tick;
+    });
+    evs.push(0x00, 0xFF, 0x2F, 0x00);
+    tracks.push(evs);
   });
+
   const header = [0x4D, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06, 0x00, 0x01, (tracks.length >> 8) & 0xFF, tracks.length & 0xFF, (tpq >> 8) & 0xFF, tpq & 0xFF];
   const allBytes = [...header];
   tracks.forEach(tr => { const len = tr.length; allBytes.push(0x4D, 0x54, 0x72, 0x6B, (len >> 24) & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF, ...tr); });
   const blob = new Blob([new Uint8Array(allBytes)], { type: "audio/midi" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Iza_${titulo.replace(/\s+/g, "_")}.mid`; a.click();
-  document.getElementById("dbStatus").textContent = "✓ MIDI exportado";
+  document.getElementById("dbStatus").textContent = "✓ MIDI polifônico exportado";
 }
+
 function importarMIDI(event) {
   const file = event.target.files[0]; if (!file) return;
   const reader = new FileReader();
@@ -1748,7 +2020,7 @@ function importarMIDI(event) {
         }
         pos = trEnd;
         if (rawNotes.length > 0) {
-          rawNotes.sort((a, b) => a.start - b.start);
+          rawNotes.sort((a, b) => a.start - b.start || a.midi - b.midi);
           const quantizeTicks = (tk) => {
             const r = tk / tpq;
             if (r >= 3.6) return { duration: "w", dots: 0 };
@@ -1762,15 +2034,27 @@ function importarMIDI(event) {
             if (r >= 0.2) return { duration: "16", dots: 0 };
             return { duration: "32", dots: 0 };
           };
+          // Agrupa notas que iniciam no mesmo instante como acordes
+          const grouped = [];
+          rawNotes.slice(0, 800).forEach(rn => {
+            const last = grouped[grouped.length - 1];
+            if (last && Math.abs(rn.start - last.start) <= tpq * 0.08) {
+              last.midis.push(rn.midi);
+            } else {
+              grouped.push({ start: rn.start, dur: rn.dur, midis: [rn.midi] });
+            }
+          });
+
           const notes = [];
           let lastTick = 0;
-          rawNotes.slice(0, 600).forEach(rn => {
-            const gap = rn.start - lastTick;
+          grouped.forEach(gr => {
+            const gap = gr.start - lastTick;
             if (gap >= tpq * 0.4) {
-              notes.push(migrarEvento({ midi: 71, step: "B", octave: 4, ...quantizeTicks(gap), isRest: true }));
+              notes.push(migrarEvento({ midi: 71, step: "B", octave: 4, ...quantizeTicks(gap), voice: 1, isRest: true }));
             }
-            notes.push(migrarEvento({ ...midiToNote(rn.midi, state.keySig < 0), ...quantizeTicks(rn.dur), isRest: false }));
-            lastTick = rn.start + rn.dur;
+            const pitches = gr.midis.map(m => normalizePitchObj(midiToNote(m, state.keySig < 0), false));
+            notes.push(migrarEvento({ ...pitches[pitches.length - 1], pitches, ...quantizeTicks(gr.dur), voice: 1, isRest: false }));
+            lastTick = gr.start + gr.dur;
           });
           novasPartes.push({ name: trackName, clef: "treble", transpose: 0, family: detectFamily({ name: trackName }), muted: false, solo: false, notes });
         }
@@ -1779,7 +2063,7 @@ function importarMIDI(event) {
         pushHistory();
         state.dbId = null; state.titulo = file.name.replace(/\.(mid|midi)$/i, ""); document.getElementById("scoreTitle").value = state.titulo;
         state.instruments = novasPartes; state.selectedInst = 0; state.selectedNoteIdx = null;
-        renderAll(); document.getElementById("dbStatus").textContent = "✓ MIDI importado";
+        renderAll(); document.getElementById("dbStatus").textContent = "✓ MIDI polifônico importado";
       }
     } catch (err) { alert("Erro ao ler MIDI: " + err.message); }
     event.target.value = "";
@@ -1787,7 +2071,7 @@ function importarMIDI(event) {
   reader.readAsArrayBuffer(file);
 }
 
-// Áudio + Loop + Metrônomo em 960 TPQ com Ligadura de Prolongamento Real
+// Síntese de Áudio Polifônica com Ligadura Individual por Altura
 let audioCtx = null, playTimers = [], loopTimer = null, isPlaying = false;
 
 function ensureAudioContext() {
@@ -1795,11 +2079,11 @@ function ensureAudioContext() {
   if (audioCtx.state === "suspended") audioCtx.resume();
 }
 
-function playTone(midi, durationSec = 0.4, instTranspose = 0, family = "piano", dynamic = "mf", artic = "") {
+function playTone(midi, durationSec = 0.4, instTranspose = 0, family = "piano", dynamic = "mf", artic = "", gainScale = 1.0) {
   ensureAudioContext();
   const now = audioCtx.currentTime;
   const freq = 440 * Math.pow(2, ((midi - instTranspose) - 69) / 12);
-  let dynGain = ({ pp: 0.06, p: 0.1, mp: 0.14, mf: 0.18, f: 0.24, ff: 0.3 })[dynamic] || 0.18;
+  let dynGain = (({ pp: 0.06, p: 0.1, mp: 0.14, mf: 0.18, f: 0.24, ff: 0.3 })[dynamic] || 0.18) * gainScale;
   if (artic === "accent") dynGain = Math.min(0.36, dynGain * 1.25);
   const actualDur = artic === "staccato" ? Math.max(0.08, durationSec * 0.45) : durationSec;
 
@@ -1817,6 +2101,13 @@ function playTone(midi, durationSec = 0.4, instTranspose = 0, family = "piano", 
   osc.start(now); osc.stop(now + actualDur);
 }
 
+function playChord(pitches, durationSec = 0.4, instTranspose = 0, family = "piano", dynamic = "mf", artic = "") {
+  const list = Array.isArray(pitches) && pitches.length ? pitches : [];
+  if (!list.length) return;
+  const scale = 1 / Math.sqrt(list.length);
+  list.forEach(p => playTone(p.midi, durationSec, instTranspose, family, dynamic, artic, scale));
+}
+
 function playClick(accent = false) {
   ensureAudioContext();
   const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
@@ -1828,16 +2119,17 @@ function playClick(accent = false) {
 function clearPlaybackTimers() {
   playTimers.forEach(clearTimeout);
   playTimers = [];
-  if (loopTimer) {
-    clearTimeout(loopTimer);
-    loopTimer = null;
-  }
+  if (loopTimer) { clearTimeout(loopTimer); loopTimer = null; }
 }
 
 function getTickOffsetForNote(inst, targetIdx) {
+  if (targetIdx === null || !inst.notes[targetIdx]) return 0;
+  const targetVoice = inst.notes[targetIdx].voice || 1;
   let ticks = 0;
   for (let i = 0; i < targetIdx && i < inst.notes.length; i++) {
-    ticks += calcEventTicks(inst.notes[i]);
+    if ((inst.notes[i].voice || 1) === targetVoice) {
+      ticks += calcEventTicks(inst.notes[i]);
+    }
   }
   return ticks;
 }
@@ -1850,55 +2142,74 @@ function scheduleCycle(startTick) {
 
   state.instruments.forEach((inst, instIdx) => {
     if (inst.muted || (anySolo && !inst.solo)) return;
-    let curTick = 0;
-    let currentDyn = "mf";
     const fam = detectFamily(inst);
-    const skipAudioIndices = new Set();
 
-    inst.notes.forEach((n, nIdx) => {
-      if (n.dynamic) currentDyn = n.dynamic;
-      const noteTicks = calcEventTicks(n);
-      const noteEndTick = curTick + noteTicks;
+    [1, 2].forEach(voiceNum => {
+      const voiceEntries = [];
+      inst.notes.forEach((n, nIdx) => {
+        if ((n.voice || 1) === voiceNum) voiceEntries.push({ n, nIdx });
+      });
+      if (!voiceEntries.length) return;
 
-      if (noteEndTick > startTick) {
-        const delaySec = Math.max(0, (curTick - startTick) / TPQ) * beatSec;
-        const playTicks = curTick >= startTick ? noteTicks : (noteEndTick - startTick);
-        const sec = (playTicks / TPQ) * beatSec;
+      let curTick = 0;
+      let currentDyn = "mf";
+      const skipVoicePitchPairs = new Set();
 
-        // Seleção visual sincronizada
-        if (instIdx === state.selectedInst) {
-          playTimers.push(setTimeout(() => {
-            if (!isPlaying) return;
-            state.selectedNoteIdx = nIdx;
-            renderScore();
-          }, delaySec * 1000));
-        }
+      voiceEntries.forEach(({ n, nIdx }, vIdx) => {
+        if (n.dynamic) currentDyn = n.dynamic;
+        const noteTicks = calcEventTicks(n);
+        const noteEndTick = curTick + noteTicks;
 
-        // Síntese de áudio com ligadura de prolongamento real (soma ticks das notas ligadas)
-        if (!n.isRest && !skipAudioIndices.has(nIdx)) {
-          let sustainedTicks = playTicks;
-          let lookIdx = nIdx;
-          while (inst.notes[lookIdx] && inst.notes[lookIdx].tie && lookIdx + 1 < inst.notes.length) {
-            const nextNote = inst.notes[lookIdx + 1];
-            if (!nextNote.isRest && nextNote.midi === n.midi) {
-              skipAudioIndices.add(lookIdx + 1);
-              sustainedTicks += calcEventTicks(nextNote);
-              lookIdx++;
-            } else {
-              break;
-            }
+        if (noteEndTick > startTick) {
+          const delaySec = Math.max(0, (curTick - startTick) / TPQ) * beatSec;
+          const playTicks = curTick >= startTick ? noteTicks : (noteEndTick - startTick);
+          const sec = (playTicks / TPQ) * beatSec;
+
+          if (instIdx === state.selectedInst && voiceNum === (state.activeVoice || 1)) {
+            playTimers.push(setTimeout(() => {
+              if (!isPlaying) return;
+              state.selectedNoteIdx = nIdx;
+              renderScore();
+            }, delaySec * 1000));
           }
-          const sustainedSec = (sustainedTicks / TPQ) * beatSec;
-          const capturedDyn = currentDyn;
-          playTimers.push(setTimeout(() => {
-            if (!isPlaying) return;
-            playTone(n.midi, sustainedSec * 0.95, inst.transpose, fam, capturedDyn, n.artic);
-          }, delaySec * 1000));
-        }
 
-        if (delaySec + sec > maxDurationSec) maxDurationSec = delaySec + sec;
-      }
-      curTick = noteEndTick;
+          if (!n.isRest) {
+            const pitches = n.pitches && n.pitches.length ? n.pitches : [{ midi: n.midi, tie: n.tie }];
+            const scale = 1 / Math.sqrt(pitches.length);
+            const capturedDyn = currentDyn;
+
+            pitches.forEach(p => {
+              const pairKey = `${vIdx}:${p.midi}`;
+              if (skipVoicePitchPairs.has(pairKey)) return;
+
+              let sustainedTicks = playTicks;
+              let lookV = vIdx;
+              let hasTie = Boolean(p.tie || n.tie);
+
+              while (hasTie && lookV + 1 < voiceEntries.length) {
+                const nextEv = voiceEntries[lookV + 1].n;
+                if (nextEv.isRest) break;
+                const nextPitches = nextEv.pitches && nextEv.pitches.length ? nextEv.pitches : [{ midi: nextEv.midi, tie: nextEv.tie }];
+                const matchP = nextPitches.find(np => np.midi === p.midi);
+                if (!matchP) break;
+                skipVoicePitchPairs.add(`${lookV + 1}:${p.midi}`);
+                sustainedTicks += calcEventTicks(nextEv);
+                lookV++;
+                hasTie = Boolean(matchP.tie || nextEv.tie);
+              }
+
+              const sustainedSec = (sustainedTicks / TPQ) * beatSec;
+              playTimers.push(setTimeout(() => {
+                if (!isPlaying) return;
+                playTone(p.midi, sustainedSec * 0.95, inst.transpose, fam, capturedDyn, n.artic, scale);
+              }, delaySec * 1000));
+            });
+          }
+
+          if (delaySec + sec > maxDurationSec) maxDurationSec = delaySec + sec;
+        }
+        curTick = noteEndTick;
+      });
     });
   });
 
@@ -1950,7 +2261,7 @@ function buildPiano() {
       const midi = (oct + 1) * 12 + s, name = names[s], key = document.createElement("div");
       if (whiteNotes.includes(s)) { key.className = "key-white"; key.textContent = `${name}${oct}`; }
       else { key.className = "key-black"; key.style.left = `${(oct - baseOct) * 266 + blackOffsets[s]}px`; key.textContent = name; }
-      key.onclick = () => inserirNotaMidi(midi);
+      key.onclick = (e) => inserirNotaMidi(midi, e.shiftKey);
       container.appendChild(key);
     }
   }
@@ -1967,6 +2278,8 @@ document.addEventListener("keydown", (e) => {
   const keyMap = { c: 60, d: 62, e: 64, f: 65, g: 67, a: 69, b: 71 }, k = e.key.toLowerCase();
   if (keyMap[k]) inserirNotaMidi(keyMap[k] + (e.shiftKey ? 1 : 0));
   else if (["1","2","3","4","5","6","7"].includes(k)) setDur({ "1":"w", "2":"h", "3":"q", "4":"8", "5":"16", "6":"32", "7":"64" }[k]);
+  else if (k === "m") toggleChordMode();
+  else if (k === "v") setActiveVoice((state.activeVoice || 1) === 1 ? 2 : 1);
   else if (k === "t") toggleTripletShortcut();
   else if (k === "r") inserirPausa();
   else if (e.key === "Backspace") removerUltimaNota();
@@ -2002,9 +2315,7 @@ function carregarComposicaoPorIndice(idx) {
   state = migrarPartitura(JSON.parse(item.dados_json));
   state.dbId = item.id;
   state.selectedNoteIdx = null;
-  undoStack = [];
-  redoStack = [];
-  updateUndoRedoButtons();
+  undoStack = []; redoStack = []; updateUndoRedoButtons();
   document.getElementById("scoreTitle").value = state.titulo;
   fecharModal("modalBanco");
   buildPiano();
@@ -2018,8 +2329,9 @@ function novaComposicao() {
   state.pickup = false;
   state.measureTimeSigs = {};
   state.selectedNoteIdx = null;
+  state.activeVoice = 1;
   document.getElementById("scoreTitle").value = state.titulo;
-  state.instruments.forEach(i => i.notes = criarCompassosVazios(8, state.timeSig || "4/4"));
+  state.instruments.forEach(i => i.notes = criarCompassosVazios(8, state.timeSig || "4/4", 1));
   fecharModal("modalBanco");
   renderAll();
 }
@@ -2070,9 +2382,10 @@ function aplicarTranscricao(instIdx, data) {
   pushHistory();
   state.bpm = data.bpm || state.bpm;
   if (data.titulo) { state.titulo = data.titulo; document.getElementById("scoreTitle").value = state.titulo; }
-  state.instruments[instIdx].notes = data.eventos.map(ev => migrarEvento({ ...ev, chord: "", lyric: "", dynamic: "", artic: "", tie: false }));
+  state.instruments[instIdx].notes = data.eventos.map(ev => migrarEvento({ ...ev, voice: 1, chord: "", lyric: "", dynamic: "", artic: "", tie: false }));
   state.selectedInst = instIdx;
   state.selectedNoteIdx = null;
+  state.activeVoice = 1;
   renderAll();
 }
 function abrirModal(id) {
@@ -2089,15 +2402,9 @@ async function exportarPNG() {
   const blocks = Array.from(document.querySelectorAll("#stavesContainer .staff-block"));
   if (!blocks.length) return;
 
-  const scale = 2;
-  const padX = 40 * scale;
-  const headerH = 95 * scale;
-  const labelH = 26 * scale;
-  const gapY = 14 * scale;
-
+  const scale = 2, padX = 40 * scale, headerH = 95 * scale, labelH = 26 * scale, gapY = 14 * scale;
   const renderedEntries = [];
-  let maxW = 980 * scale;
-  let totalH = headerH;
+  let maxW = 980 * scale, totalH = headerH;
 
   for (const blk of blocks) {
     const titleTxt = blk.querySelector(".staff-label span")?.textContent || "";
@@ -2108,7 +2415,7 @@ async function exportarPNG() {
     for (const svg of svgs) {
       const vb = svg.viewBox.baseVal;
       const w = (vb && vb.width ? vb.width : 940) * scale;
-      const h = (vb && vb.height ? vb.height : 182) * scale;
+      const h = (vb && vb.height ? vb.height : 184) * scale;
       if (w + padX * 2 > maxW) maxW = w + padX * 2;
       const xml = new XMLSerializer().serializeToString(svg);
       const img = await new Promise((resolve) => {
@@ -2123,8 +2430,7 @@ async function exportarPNG() {
   }
 
   const canvas = document.createElement("canvas");
-  canvas.width = maxW;
-  canvas.height = totalH + 30 * scale;
+  canvas.width = maxW; canvas.height = totalH + 30 * scale;
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#FFFFFF";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
