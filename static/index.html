@@ -25,7 +25,7 @@
     .brand-badge { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #1B263B, #2D3E5E); color: #E0A928; display: grid; place-items: center; font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 700; border: 1px solid var(--gold); }
     .brand h1 { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700; line-height: 1; }
     .brand span { font-size: 12px; color: var(--gold); font-weight: 600; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     button, select, input { font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 7px 10px; outline: none; }
     button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
     button:hover { border-color: var(--gold); background: var(--surface-alt); }
@@ -88,9 +88,12 @@
     <button class="gold" onclick="abrirModal('modalTranscricao')">🎬 YouTube / Áudio / Mic</button>
     <button onclick="salvarNoBanco()">💾 Salvar</button>
     <button onclick="abrirListaBanco()">📂 Salvas</button>
-    <button onclick="exportarMusicXML()" title="Abrir no MuseScore / Finale / Sibelius">📤 MusicXML</button>
-    <button onclick="document.getElementById('xmlImportInput').click()" title="Importar partitura MusicXML">📥 Importar XML</button>
+    <button onclick="exportarMusicXML()" title="Exportar MusicXML">📤 MusicXML</button>
+    <button onclick="document.getElementById('xmlImportInput').click()" title="Importar MusicXML">📥 XML</button>
     <input type="file" id="xmlImportInput" accept=".xml,.musicxml" style="display:none;" onchange="importarMusicXML(event)" />
+    <button onclick="exportarMIDI()" title="Exportar arquivo MIDI (.mid)">🎹 MIDI</button>
+    <button onclick="document.getElementById('midiImportInput').click()" title="Importar arquivo MIDI (.mid)">📥 MIDI</button>
+    <input type="file" id="midiImportInput" accept=".mid,.midi" style="display:none;" onchange="importarMIDI(event)" />
     <button onclick="exportarPNG()">🖼️ PNG</button>
     <button onclick="window.print()">🖨️ PDF</button>
     <button onclick="document.body.classList.toggle('dark')">🌓</button>
@@ -589,7 +592,7 @@ function editarLetraSelecionada() {
 }
 
 // ==========================================================
-// EXPORTAÇÃO E IMPORTAÇÃO MUSICXML (MUSESCORE / FINALE / SIBELIUS)
+// ETAPA 3: EXPORTAÇÃO E IMPORTAÇÃO MUSICXML
 // ==========================================================
 function escXml(str) {
   return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -597,7 +600,7 @@ function escXml(str) {
 
 function exportarMusicXML() {
   const titulo = document.getElementById("scoreTitle").value || state.titulo || "Partitura Iza";
-  const divisions = 4; // 4 divisões por semínima (16 = semicolcheia)
+  const divisions = 4;
   const durDivs = { w: 16, h: 8, q: 4, "8": 2, "16": 1 };
   const typeNames = { w: "whole", h: "half", q: "quarter", "8": "eighth", "16": "16th" };
   const [beats, beatType] = (state.timeSig || "4/4").split("/");
@@ -626,8 +629,7 @@ function exportarMusicXML() {
       if (n.dotted) d = Math.round(d * 1.5);
 
       if (accDivs > 0 && accDivs + d > measureDivCapacity) {
-        measureNum++;
-        accDivs = 0;
+        measureNum++; accDivs = 0;
         partsXml += `</measure>\n<measure number="${measureNum}">\n`;
       }
 
@@ -684,15 +686,12 @@ function importarMusicXML(event) {
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(e.target.result, "application/xml");
+      const doc = new DOMParser().parseFromString(e.target.result, "application/xml");
       const workTitle = doc.querySelector("work-title")?.textContent || file.name.replace(/\.(musicxml|xml)$/i, "");
       const tempoEl = doc.querySelector("sound[tempo]");
       if (tempoEl) state.bpm = Math.round(Number(tempoEl.getAttribute("tempo"))) || state.bpm;
-
       const fifthsEl = doc.querySelector("key > fifths");
       if (fifthsEl) state.keySig = Math.max(-4, Math.min(4, Number(fifthsEl.textContent) || 0));
-
       const beatsEl = doc.querySelector("time > beats");
       const beatTypeEl = doc.querySelector("time > beat-type");
       if (beatsEl && beatTypeEl) state.timeSig = `${beatsEl.textContent}/${beatTypeEl.textContent}`;
@@ -716,7 +715,7 @@ function importarMusicXML(event) {
         const notes = [];
 
         partEl.querySelectorAll("note").forEach(nEl => {
-          if (nEl.querySelector("chord")) return; // ignora notas simultâneas secundárias na monofonia
+          if (nEl.querySelector("chord")) return;
           const typeStr = nEl.querySelector("type")?.textContent || "quarter";
           const duration = typeMap[typeStr] || "q";
           const dotted = Boolean(nEl.querySelector("dot"));
@@ -729,8 +728,7 @@ function importarMusicXML(event) {
             const alter = Number(nEl.querySelector("pitch > alter")?.textContent || 0);
             const octave = Number(nEl.querySelector("pitch > octave")?.textContent || 4);
             const soundedMidi = (octave + 1) * 12 + (stepBase[step] || 0) + alter;
-            const writtenMidi = soundedMidi + transpose;
-            notes.push({ ...midiToNote(writtenMidi, state.keySig < 0), duration, dotted, isRest: false, chord: "", lyric, dynamic: "" });
+            notes.push({ ...midiToNote(soundedMidi + transpose, state.keySig < 0), duration, dotted, isRest: false, chord: "", lyric, dynamic: "" });
           }
         });
 
@@ -738,22 +736,199 @@ function importarMusicXML(event) {
       });
 
       if (novasPartes.length > 0) {
-        state.dbId = null;
-        state.titulo = workTitle;
+        state.dbId = null; state.titulo = workTitle;
         document.getElementById("scoreTitle").value = workTitle;
-        state.instruments = novasPartes;
-        state.selectedInst = 0;
-        state.selectedNoteIdx = null;
-        buildPiano();
-        renderAll();
+        state.instruments = novasPartes; state.selectedInst = 0; state.selectedNoteIdx = null;
+        buildPiano(); renderAll();
         document.getElementById("dbStatus").textContent = "✓ MusicXML importado";
       }
     } catch (err) {
-      alert("Não foi possível ler o arquivo MusicXML: " + err.message);
+      alert("Erro ao ler MusicXML: " + err.message);
     }
     event.target.value = "";
   };
   reader.readAsText(file);
+}
+
+// ==========================================================
+// ETAPA 4: EXPORTAÇÃO E IMPORTAÇÃO MIDI MULTICANAL (.mid)
+// ==========================================================
+function writeVarLen(val) {
+  let bytes = [val & 0x7F];
+  while ((val >>= 7) > 0) bytes.unshift((val & 0x7F) | 0x80);
+  return bytes;
+}
+
+function getGMPatch(inst) {
+  const n = inst.name.toLowerCase();
+  if (n.includes("alto")) return 65;
+  if (n.includes("tenor")) return 66;
+  if (n.includes("soprano")) return 64;
+  if (n.includes("barítono") || n.includes("baritono")) return 67;
+  if (n.includes("flauta")) return 73;
+  if (n.includes("clarinete")) return 71;
+  if (n.includes("trompete")) return 56;
+  if (n.includes("trompa")) return 60;
+  if (n.includes("trombone")) return 57;
+  if (n.includes("violino")) return 40;
+  if (n.includes("violoncelo")) return 42;
+  return 0;
+}
+
+function exportarMIDI() {
+  const titulo = document.getElementById("scoreTitle").value || state.titulo || "Partitura Iza";
+  const tpq = 480;
+  const durTicks = { w: tpq * 4, h: tpq * 2, q: tpq, "8": tpq / 2, "16": tpq / 4 };
+  const tracks = [];
+
+  // Track 0: Tempo Meta Event
+  const mpqn = Math.round(60000000 / Math.max(40, state.bpm));
+  tracks.push([
+    0x00, 0xFF, 0x51, 0x03, (mpqn >> 16) & 0xFF, (mpqn >> 8) & 0xFF, mpqn & 0xFF,
+    0x00, 0xFF, 0x2F, 0x00
+  ]);
+
+  state.instruments.forEach((inst, idx) => {
+    const ch = idx % 15; // evita canal 9 (percussão) se <= 8
+    const midiCh = ch >= 9 ? ch + 1 : ch;
+    const evs = [0x00, 0xC0 | midiCh, getGMPatch(inst)];
+    let pendingRestTicks = 0;
+
+    inst.notes.forEach((n) => {
+      let ticks = Math.round((durTicks[n.duration] || tpq) * (n.dotted ? 1.5 : 1));
+      if (n.isRest) {
+        pendingRestTicks += ticks;
+      } else {
+        const pitch = Math.max(24, Math.min(108, n.midi - inst.transpose));
+        const vel = ({ pp: 45, p: 60, mp: 75, mf: 92, f: 110, ff: 124 })[n.dynamic] || 92;
+        evs.push(...writeVarLen(pendingRestTicks), 0x90 | midiCh, pitch, vel);
+        evs.push(...writeVarLen(Math.max(10, ticks - 10)), 0x80 | midiCh, pitch, 0x00);
+        pendingRestTicks = 10;
+      }
+    });
+
+    evs.push(0x00, 0xFF, 0x2F, 0x00);
+    tracks.push(evs);
+  });
+
+  const header = [
+    0x4D, 0x54, 0x68, 0x64, 0x00, 0x00, 0x00, 0x06,
+    0x00, 0x01, (tracks.length >> 8) & 0xFF, tracks.length & 0xFF,
+    (tpq >> 8) & 0xFF, tpq & 0xFF
+  ];
+
+  const allBytes = [...header];
+  tracks.forEach(tr => {
+    const len = tr.length;
+    allBytes.push(0x4D, 0x54, 0x72, 0x6B, (len >> 24) & 0xFF, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF, ...tr);
+  });
+
+  const blob = new Blob([new Uint8Array(allBytes)], { type: "audio/midi" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Iza_${titulo.replace(/\s+/g, "_")}.mid`;
+  a.click();
+  document.getElementById("dbStatus").textContent = "✓ MIDI exportado";
+}
+
+function importarMIDI(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      let pos = 0;
+      const readU32 = () => ((data[pos++] << 24) | (data[pos++] << 16) | (data[pos++] << 8) | data[pos++]) >>> 0;
+      const readU16 = () => (data[pos++] << 8) | data[pos++];
+      const readVar = () => { let v = 0, b; do { b = data[pos++]; v = (v << 7) | (b & 0x7F); } while (b & 0x80); return v; };
+
+      if (readU32() !== 0x4D546864) throw new Error("Cabeçalho MIDI inválido.");
+      readU32(); // header len (6)
+      readU16(); // format
+      const numTracks = readU16();
+      const tpq = readU16() || 480;
+
+      const novasPartes = [];
+      for (let t = 0; t < numTracks; t++) {
+        if (pos + 8 > data.length) break;
+        const magic = readU32();
+        const trLen = readU32();
+        const trEnd = pos + trLen;
+        if (magic !== 0x4D54726B) { pos = trEnd; continue; }
+
+        let absTick = 0, runningStatus = 0, trackName = `Pista ${novasPartes.length + 1}`;
+        const activeNotes = {}, rawNotes = [];
+
+        while (pos < trEnd) {
+          absTick += readVar();
+          let status = data[pos];
+          if (status < 0x80) status = runningStatus;
+          else { pos++; runningStatus = status; }
+
+          if (status === 0xFF) {
+            const metaType = data[pos++];
+            const len = readVar();
+            if (metaType === 0x03 && len > 0) {
+              trackName = new TextDecoder().decode(data.slice(pos, pos + len)).trim() || trackName;
+            } else if (metaType === 0x51 && len === 3) {
+              const mpqn = (data[pos] << 16) | (data[pos + 1] << 8) | data[pos + 2];
+              if (mpqn > 0) state.bpm = Math.round(60000000 / mpqn);
+            }
+            pos += len;
+          } else if (status === 0xF0 || status === 0xF7) {
+            pos += readVar();
+          } else {
+            const cmd = status & 0xF0;
+            const d1 = data[pos++];
+            const d2 = (cmd === 0xC0 || cmd === 0xD0) ? 0 : data[pos++];
+            if (cmd === 0x90 && d2 > 0) {
+              activeNotes[d1] = absTick;
+            } else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) {
+              if (activeNotes[d1] !== undefined) {
+                rawNotes.push({ midi: d1, start: activeNotes[d1], dur: Math.max(tpq / 4, absTick - activeNotes[d1]) });
+                delete activeNotes[d1];
+              }
+            }
+          }
+        }
+        pos = trEnd;
+
+        if (rawNotes.length > 0) {
+          rawNotes.sort((a, b) => a.start - b.start);
+          const quantizeTicks = (tk) => {
+            const ratio = tk / tpq;
+            if (ratio >= 3.2) return { duration: "w", dotted: false };
+            if (ratio >= 2.5) return { duration: "h", dotted: true };
+            if (ratio >= 1.7) return { duration: "h", dotted: false };
+            if (ratio >= 1.3) return { duration: "q", dotted: true };
+            if (ratio >= 0.8) return { duration: "q", dotted: false };
+            if (ratio >= 0.4) return { duration: "8", dotted: false };
+            return { duration: "16", dotted: false };
+          };
+
+          const notes = rawNotes.slice(0, 128).map(rn => {
+            const q = quantizeTicks(rn.dur);
+            return { ...midiToNote(rn.midi, state.keySig < 0), ...q, isRest: false, chord: "", lyric: "", dynamic: "" };
+          });
+          novasPartes.push({ name: trackName, clef: "treble", transpose: 0, family: detectFamily({ name: trackName }), muted: false, solo: false, notes });
+        }
+      }
+
+      if (novasPartes.length > 0) {
+        state.dbId = null;
+        state.titulo = file.name.replace(/\.(mid|midi)$/i, "");
+        document.getElementById("scoreTitle").value = state.titulo;
+        state.instruments = novasPartes; state.selectedInst = 0; state.selectedNoteIdx = null;
+        renderAll();
+        document.getElementById("dbStatus").textContent = "✓ MIDI importado";
+      }
+    } catch (err) {
+      alert("Erro ao ler arquivo MIDI: " + err.message);
+    }
+    event.target.value = "";
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 let audioCtx = null, playTimers = [];
