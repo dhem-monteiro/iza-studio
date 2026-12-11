@@ -224,6 +224,13 @@
     <h2>🎬 Transcrever YouTube, Áudio ou Microfone</h2>
     <div class="field"><label>Instrumento de Destino</label><select id="transcInstIndex"></select></div>
     <div class="field">
+      <label>Tipo de Áudio (Separação Inteligente)</label>
+      <select id="transcModo">
+        <option value="mix" selected>Música Completa / Banda (isola a melodia e remove bateria/baixo)</option>
+        <option value="solo">Instrumento Solo / Voz Limpa (toda a extensão grave e aguda)</option>
+      </select>
+    </div>
+    <div class="field">
       <label>Link do YouTube</label>
       <div style="display:flex; gap:8px;">
         <input type="text" id="ytUrlInput" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;" />
@@ -521,7 +528,6 @@ function renderScore() {
       const isFirstLine = lineIdx === 0;
       const baseStartX = (isFirstLine ? 98 : 66) + (isFirstLine ? sigOffsetPx : sigCount * 10);
 
-      // Calcula largura adaptativa para que compassos com muitas semicolcheias nunca transbordem
       const measureWidths = lineMeasures.map(m => Math.max(200, m.items.length * 28 + 34));
       const totalMeasuresWidth = measureWidths.reduce((a, b) => a + b, 0);
       const width = Math.max(900, baseStartX + totalMeasuresWidth + 24);
@@ -704,7 +710,6 @@ function renderScore() {
               stem.setAttribute("stroke", isSel ? "#B8860B" : "#1B263B"); stem.setAttribute("stroke-width", "1.4");
               svg.appendChild(stem);
 
-              // Bandeirolas para colcheias (8) e semicolcheias (16)
               if (n.duration === "8" || n.duration === "16") {
                 const flag1 = document.createElementNS(svgNS, "path");
                 flag1.setAttribute("d", stemUp
@@ -1286,9 +1291,14 @@ function novaComposicao() {
 
 async function transcreverYoutube() {
   const url = document.getElementById("ytUrlInput").value.trim(); if (!url) return;
-  const instIdx = Number(document.getElementById("transcInstIndex").value), status = document.getElementById("transcStatus");
-  status.textContent = "⏳ Processando link do YouTube...";
-  const form = new FormData(); form.append("url", url); form.append("transposicao", state.instruments[instIdx].transpose);
+  const instIdx = Number(document.getElementById("transcInstIndex").value);
+  const modo = document.getElementById("transcModo").value;
+  const status = document.getElementById("transcStatus");
+  status.textContent = "⏳ Extraindo melodia do YouTube (removendo percussão e base)...";
+  const form = new FormData();
+  form.append("url", url);
+  form.append("transposicao", state.instruments[instIdx].transpose);
+  form.append("modo", modo);
   const res = await fetch("/api/transcrever-youtube", { method: "POST", body: form }); const data = await res.json();
   if (!res.ok) { status.textContent = "❌ " + (data.detail || "Falha"); return; }
   aplicarTranscricao(instIdx, data);
@@ -1306,9 +1316,14 @@ async function alternarGravacao() {
   } else { mediaRecorder.stop(); btn.textContent = "🎙️ Iniciar Gravação"; }
 }
 async function enviarBlobAudio(blob, nomeArquivo) {
-  const instIdx = Number(document.getElementById("transcInstIndex").value), status = document.getElementById("transcStatus");
-  status.textContent = "⏳ Analisando áudio (notas, pausas e compassos)...";
-  const form = new FormData(); form.append("arquivo", blob, nomeArquivo); form.append("transposicao", state.instruments[instIdx].transpose);
+  const instIdx = Number(document.getElementById("transcInstIndex").value);
+  const modo = document.getElementById("transcModo").value;
+  const status = document.getElementById("transcStatus");
+  status.textContent = "⏳ Analisando áudio (isolando melodia, pausas e compassos)...";
+  const form = new FormData();
+  form.append("arquivo", blob, nomeArquivo);
+  form.append("transposicao", state.instruments[instIdx].transpose);
+  form.append("modo", modo);
   const res = await fetch("/api/transcrever-arquivo", { method: "POST", body: form }); const data = await res.json();
   if (!res.ok) { status.textContent = "❌ " + (data.detail || "Falha"); return; }
   aplicarTranscricao(instIdx, data);
