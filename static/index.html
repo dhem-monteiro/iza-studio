@@ -34,7 +34,7 @@
     button.gold { background: var(--gold-soft); color: var(--gold); border-color: var(--gold); }
     button.active { background: var(--gold); color: #FFF; border-color: var(--gold); }
     .subbar { background: var(--surface-alt); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    .group { display: flex; align-items: center; gap: 4px; padding-right: 10px; border-right: 1px solid var(--border); }
+    .group { display: flex; align-items: center; gap: 5px; padding-right: 10px; border-right: 1px solid var(--border); }
     .group:last-child { border-right: none; }
     .workspace { display: flex; flex: 1; }
     aside { width: 265px; background: var(--surface); border-right: 1px solid var(--border); padding: 14px; display: flex; flex-direction: column; gap: 14px; }
@@ -105,16 +105,36 @@
     <button onclick="inserirPausa()">𝄽 Pausa (R)</button>
   </div>
   <div class="group">
-    <span style="font-size:12px;font-weight:700;">Leitura:</span>
+    <span style="font-size:12px;font-weight:700;">Tom:</span>
+    <select id="keySigSelect" onchange="state.keySig = Number(this.value); buildPiano(); renderScore();">
+      <option value="0">Dó Maior / Lá m (0)</option>
+      <option value="1">Sol Maior / Mi m (1♯)</option>
+      <option value="2">Ré Maior / Si m (2♯)</option>
+      <option value="3">Lá Maior / Fá♯ m (3♯)</option>
+      <option value="4">Mi Maior / Dó♯ m (4♯)</option>
+      <option value="-1">Fá Maior / Ré m (1♭)</option>
+      <option value="-2">Si♭ Maior / Sol m (2♭)</option>
+      <option value="-3">Mi♭ Maior / Dó m (3♭)</option>
+      <option value="-4">Lá♭ Maior / Fá m (4♭)</option>
+    </select>
+    <span style="font-size:12px;font-weight:700;">Compasso:</span>
+    <select id="timeSigSelect" onchange="state.timeSig = this.value; renderScore();">
+      <option value="4/4" selected>4/4</option>
+      <option value="3/4">3/4</option>
+      <option value="2/4">2/4</option>
+      <option value="6/8">6/8</option>
+    </select>
+  </div>
+  <div class="group">
     <button id="btnTransposeMode" class="gold" onclick="toggleTransposedView()">🎼 Modo: Partes Transpostas</button>
     <select id="viewFilter" onchange="renderScore()"><option value="all">Grade Completa</option></select>
   </div>
   <div class="group">
     <label style="font-size:12px;font-weight:700;">BPM:</label>
-    <input type="number" id="bpmInput" value="104" min="40" max="220" style="width:68px;" onchange="state.bpm = +this.value" />
-    <button onclick="editarCifraSelecionada()">🎸 Cifra (Ctrl+K)</button>
-    <button onclick="editarLetraSelecionada()">🎤 Letra (Ctrl+L)</button>
-    <button onclick="removerUltimaNota()">⌫ Apagar</button>
+    <input type="number" id="bpmInput" value="104" min="40" max="220" style="width:64px;" onchange="state.bpm = +this.value" />
+    <button onclick="editarCifraSelecionada()">🎸 Cifra</button>
+    <button onclick="editarLetraSelecionada()">🎤 Letra</button>
+    <button onclick="removerUltimaNota()">⌫</button>
   </div>
   <span class="status-pill" id="dbStatus">● Memória pronta</span>
 </div>
@@ -149,7 +169,7 @@
         <input class="sheet-title-input" id="scoreTitle" value="Serenata para Maiza" />
         <div class="sheet-meta">
           <span>Arranjo: <strong>Maiza Dos Santos Leão</strong></span>
-          <span>Andamento: ♩ = <strong id="metaBpm">104</strong> BPM</span>
+          <span>Compasso: <strong id="metaTimeSig">4/4</strong> • Andamento: ♩ = <strong id="metaBpm">104</strong> BPM</span>
           <span>Estúdio <strong>Iza</strong></span>
         </div>
       </div>
@@ -216,13 +236,22 @@
 </div>
 
 <script>
-const NOTE_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const SHARP_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const FLAT_NAMES  = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
 const DIATONIC_MAP = { C:0, D:1, E:2, F:3, G:4, A:5, B:6 };
 const REV_DIATONIC = ["C","D","E","F","G","A","B"];
 
+// Ordem de sustenidos (F#, C#, G#, D#) e bemóis (Bb, Eb, Ab, Db)
+const SHARP_ORDER = ["F","C","G","D"];
+const FLAT_ORDER  = ["B","E","A","D"];
+const KEY_POS_TREBLE_SHARP = [38, 35, 39, 36]; // F5, C5, G5, D5
+const KEY_POS_TREBLE_FLAT  = [34, 37, 33, 36]; // B4, E5, A4, D5
+const KEY_POS_BASS_SHARP   = [24, 21, 25, 22]; // F3, C3, G3, D3
+const KEY_POS_BASS_FLAT    = [20, 23, 19, 22]; // B2, E3, A2, D3
+
 let state = {
   dbId: null, titulo: "Serenata para Maiza", compositor: "Maiza Dos Santos Leão",
-  bpm: 104, transposedView: true, selectedInst: 0, selectedNoteIdx: null,
+  bpm: 104, keySig: 0, timeSig: "4/4", transposedView: true, selectedInst: 0, selectedNoteIdx: null,
   currentDur: "q", dotted: false,
   instruments: [
     {
@@ -249,11 +278,30 @@ let state = {
   ]
 };
 
-function midiToNote(midi) {
-  midi = Math.max(36, Math.min(96, midi));
-  return { midi, step: NOTE_NAMES[midi % 12], octave: Math.floor(midi / 12) - 1 };
+function getEffectiveKeySig(inst) {
+  if (!state.transposedView || inst.transpose === 0) return state.keySig || 0;
+  // Cada semitom de transposição adiciona +7 na quinta (módulo 12)
+  const fifthsShift = { 0:0, 2:2, 7:1, 9:3, 14:2, 21:3 };
+  let ks = (state.keySig || 0) + (fifthsShift[inst.transpose] || 0);
+  if (ks > 4) ks -= 12;
+  if (ks < -4) ks += 12;
+  return Math.max(-4, Math.min(4, ks));
 }
-function getDiatonicIndex(step, octave) { return octave * 7 + DIATONIC_MAP[step.replace("#", "")]; }
+
+function midiToNote(midi, useFlats = false) {
+  midi = Math.max(36, Math.min(96, midi));
+  const names = useFlats ? FLAT_NAMES : SHARP_NAMES;
+  return { midi, step: names[midi % 12], octave: Math.floor(midi / 12) - 1 };
+}
+
+function getDiatonicIndex(step, octave) {
+  return octave * 7 + DIATONIC_MAP[step[0]];
+}
+
+function getMeasuresCapacity() {
+  const map = { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 3 };
+  return map[state.timeSig || "4/4"] || 4;
+}
 
 function renderSidebar() {
   const list = document.getElementById("instList");
@@ -285,20 +333,30 @@ function renderSidebar() {
 function renderScore() {
   document.getElementById("metaBpm").textContent = state.bpm;
   document.getElementById("bpmInput").value = state.bpm;
+  document.getElementById("metaTimeSig").textContent = state.timeSig || "4/4";
+  document.getElementById("keySigSelect").value = String(state.keySig || 0);
+  document.getElementById("timeSigSelect").value = state.timeSig || "4/4";
+
   const container = document.getElementById("stavesContainer");
   const filterVal = document.getElementById("viewFilter").value;
   container.innerHTML = "";
 
   state.instruments.forEach((inst, instIdx) => {
     if (filterVal !== "all" && Number(filterVal) !== instIdx) return;
+    const effKeySig = getEffectiveKeySig(inst);
+    const useFlats = effKeySig < 0;
+    const sigCount = Math.abs(effKeySig);
+    const sigOffsetPx = sigCount * 11;
+    const notesStartX = 96 + sigOffsetPx;
+
     const block = document.createElement("div");
     block.className = "staff-block";
-    block.innerHTML = `<div class="staff-label"><span>${inst.name}</span><span style="font-weight:400;color:#5C677D;font-size:12px;">${state.transposedView && inst.transpose !== 0 ? 'Transposto (+' + inst.transpose + ' st)' : 'Tom Real'}</span></div>`;
+    block.innerHTML = `<div class="staff-label"><span>${inst.name}</span><span style="font-weight:400;color:#5C677D;font-size:12px;">${state.transposedView && inst.transpose !== 0 ? 'Transposto (+' + inst.transpose + ' st)' : 'Tom Real'} • Armadura: ${effKeySig === 0 ? 'Natural' : (effKeySig > 0 ? effKeySig + '♯' : Math.abs(effKeySig) + '♭')}</span></div>`;
 
     const svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
     svg.setAttribute("class", "score-svg");
-    const width = Math.max(880, 140 + inst.notes.length * 46);
+    const width = Math.max(880, notesStartX + 60 + inst.notes.length * 46);
     svg.setAttribute("viewBox", `0 0 ${width} 155`);
     const topY = 48, stepPx = 5;
 
@@ -310,19 +368,48 @@ function renderScore() {
       svg.appendChild(line);
     }
 
+    // Clave
     const clef = document.createElementNS(svgNS, "text");
-    clef.setAttribute("x", 20); clef.setAttribute("y", inst.clef === "treble" ? 84 : 78);
+    clef.setAttribute("x", 18); clef.setAttribute("y", inst.clef === "treble" ? 84 : 78);
     clef.setAttribute("font-size", inst.clef === "treble" ? "44" : "36");
     clef.textContent = inst.clef === "treble" ? "𝄞" : "𝄢";
     svg.appendChild(clef);
 
     const topLineDiatonic = inst.clef === "treble" ? 38 : 26;
+
+    // Desenho da Armadura de Clave
+    const posList = inst.clef === "treble"
+      ? (effKeySig >= 0 ? KEY_POS_TREBLE_SHARP : KEY_POS_TREBLE_FLAT)
+      : (effKeySig >= 0 ? KEY_POS_BASS_SHARP : KEY_POS_BASS_FLAT);
+    for (let k = 0; k < sigCount; k++) {
+      const acc = document.createElementNS(svgNS, "text");
+      const ky = topY + (topLineDiatonic - posList[k]) * stepPx;
+      acc.setAttribute("x", 50 + k * 11);
+      acc.setAttribute("y", ky + 4);
+      acc.setAttribute("font-size", "16");
+      acc.textContent = effKeySig > 0 ? "♯" : "♭";
+      svg.appendChild(acc);
+    }
+
+    // Fórmula de Compasso
+    const [numTop, numBot] = (state.timeSig || "4/4").split("/");
+    const tsX = 56 + sigOffsetPx;
+    const tTop = document.createElementNS(svgNS, "text");
+    tTop.setAttribute("x", tsX); tTop.setAttribute("y", topY + 17);
+    tTop.setAttribute("font-size", "19"); tTop.setAttribute("font-weight", "700"); tTop.textContent = numTop;
+    const tBot = document.createElementNS(svgNS, "text");
+    tBot.setAttribute("x", tsX); tBot.setAttribute("y", topY + 37);
+    tBot.setAttribute("font-size", "19"); tBot.setAttribute("font-weight", "700"); tBot.textContent = numBot;
+    svg.appendChild(tTop); svg.appendChild(tBot);
+
+    const activeSigLetters = effKeySig > 0 ? SHARP_ORDER.slice(0, sigCount) : FLAT_ORDER.slice(0, sigCount);
     let beatCount = 0;
+    const measureCap = getMeasuresCapacity();
     const durBeats = { w: 4, h: 2, q: 1, "8": 0.5, "16": 0.25 };
 
     inst.notes.forEach((n, nIdx) => {
-      const x = 95 + nIdx * 44;
-      const dispObj = midiToNote(state.transposedView ? n.midi : (n.midi - inst.transpose));
+      const x = notesStartX + nIdx * 44;
+      const dispObj = midiToNote(state.transposedView ? n.midi : (n.midi - inst.transpose), useFlats);
       const y = topY + (topLineDiatonic - getDiatonicIndex(dispObj.step, dispObj.octave)) * stepPx;
 
       if (n.chord) {
@@ -348,11 +435,22 @@ function renderScore() {
           led.setAttribute("x1", x - 11); led.setAttribute("x2", x + 11); led.setAttribute("y1", ly); led.setAttribute("y2", ly);
           led.setAttribute("stroke", "#1B263B"); svg.appendChild(led);
         }
-        if (dispObj.step.includes("#")) {
+
+        const hasSharp = dispObj.step.includes("#");
+        const hasFlat = dispObj.step.includes("b");
+        const inKeySig = activeSigLetters.includes(dispObj.step[0]);
+        if ((hasSharp && !(effKeySig > 0 && inKeySig)) || (hasFlat && !(effKeySig < 0 && inKeySig))) {
           const acc = document.createElementNS(svgNS, "text");
-          acc.setAttribute("x", x - 16); acc.setAttribute("y", y + 4); acc.setAttribute("font-size", "14"); acc.textContent = "♯";
+          acc.setAttribute("x", x - 16); acc.setAttribute("y", y + 4); acc.setAttribute("font-size", "14");
+          acc.textContent = hasSharp ? "♯" : "♭";
           svg.appendChild(acc);
+        } else if (!hasSharp && !hasFlat && inKeySig) {
+          const nat = document.createElementNS(svgNS, "text");
+          nat.setAttribute("x", x - 15); nat.setAttribute("y", y + 4); nat.setAttribute("font-size", "14");
+          nat.textContent = "♮";
+          svg.appendChild(nat);
         }
+
         const isSel = state.selectedInst === instIdx && state.selectedNoteIdx === nIdx;
         const head = document.createElementNS(svgNS, "ellipse");
         head.setAttribute("cx", x); head.setAttribute("cy", y); head.setAttribute("rx", 6.2); head.setAttribute("ry", 4.5);
@@ -387,7 +485,7 @@ function renderScore() {
       }
 
       beatCount += (durBeats[n.duration] || 1) * (n.dotted ? 1.5 : 1);
-      if (beatCount >= 4) {
+      if (beatCount >= measureCap) {
         beatCount = 0;
         const bar = document.createElementNS(svgNS, "line");
         bar.setAttribute("x1", x + 22); bar.setAttribute("x2", x + 22); bar.setAttribute("y1", topY); bar.setAttribute("y2", topY + 40);
@@ -402,6 +500,9 @@ function renderScore() {
       const octave = Math.floor(targetDiatonic / 7);
       const stepName = REV_DIATONIC[((targetDiatonic % 7) + 7) % 7];
       let midi = (octave + 1) * 12 + { C:0, D:2, E:4, F:5, G:7, A:9, B:11 }[stepName];
+      // Aplica acidente da armadura de clave automaticamente ao clicar na linha
+      if (effKeySig > 0 && activeSigLetters.includes(stepName)) midi += 1;
+      if (effKeySig < 0 && activeSigLetters.includes(stepName)) midi -= 1;
       if (!state.transposedView) midi += inst.transpose;
       state.selectedInst = instIdx;
       inserirNotaMidi(midi);
@@ -414,7 +515,8 @@ function renderScore() {
 
 function inserirNotaMidi(midi) {
   const inst = state.instruments[state.selectedInst];
-  inst.notes.push({ ...midiToNote(midi), duration: state.currentDur, dotted: state.dotted, isRest: false, chord: "", lyric: "" });
+  const useFlats = getEffectiveKeySig(inst) < 0;
+  inst.notes.push({ ...midiToNote(midi, useFlats), duration: state.currentDur, dotted: state.dotted, isRest: false, chord: "", lyric: "" });
   state.selectedNoteIdx = inst.notes.length - 1;
   playTone(midi, 0.35, inst.transpose);
   renderAll();
@@ -493,10 +595,11 @@ function buildPiano() {
   const baseOct = Number(document.getElementById("octaveSelect").value);
   const container = document.getElementById("pianoKeys");
   container.innerHTML = "";
+  const names = (state.keySig || 0) < 0 ? FLAT_NAMES : SHARP_NAMES;
   const whiteNotes = [0, 2, 4, 5, 7, 9, 11], blackOffsets = { 1: 26, 3: 64, 6: 140, 8: 178, 10: 216 };
   for (let oct = baseOct; oct <= baseOct + 1; oct++) {
     for (let s = 0; s < 12; s++) {
-      const midi = (oct + 1) * 12 + s, name = NOTE_NAMES[s];
+      const midi = (oct + 1) * 12 + s, name = names[s];
       const key = document.createElement("div");
       if (whiteNotes.includes(s)) {
         key.className = "key-white"; key.textContent = `${name}${oct}`;
@@ -524,7 +627,7 @@ async function salvarNoBanco() {
   state.titulo = document.getElementById("scoreTitle").value || "Sem título";
   const res = await fetch("/api/composicoes", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id: state.dbId, titulo: state.titulo, compositor: state.compositor, bpm: state.bpm, compasso: "4/4", dados_json: JSON.stringify(state) })
+    body: JSON.stringify({ id: state.dbId, titulo: state.titulo, compositor: state.compositor, bpm: state.bpm, compasso: state.timeSig || "4/4", dados_json: JSON.stringify(state) })
   });
   const data = await res.json();
   if (data.id) { state.dbId = data.id; document.getElementById("dbStatus").textContent = `✓ Salvo (#${data.id})`; }
@@ -538,14 +641,21 @@ async function abrirListaBanco() {
   lista.forEach(item => {
     const row = document.createElement("div");
     row.className = "db-item";
-    row.innerHTML = `<div><strong>${item.titulo}</strong><br><small>${item.bpm} BPM • ${item.atualizado_em}</small></div>
+    row.innerHTML = `<div><strong>${item.titulo}</strong><br><small>${item.bpm} BPM • ${item.compasso || '4/4'} • ${item.atualizado_em}</small></div>
       <div style="display:flex;gap:6px;"><button class="primary" onclick='carregarComposicao(${JSON.stringify(item.dados_json)}, ${item.id})'>Abrir</button><button onclick="excluirComposicao(${item.id})">🗑️</button></div>`;
     box.appendChild(row);
   });
   abrirModal("modalBanco");
 }
 
-function carregarComposicao(jsonStr, id) { state = JSON.parse(jsonStr); state.dbId = id; document.getElementById("scoreTitle").value = state.titulo; fecharModal("modalBanco"); renderAll(); }
+function carregarComposicao(jsonStr, id) {
+  state = JSON.parse(jsonStr);
+  state.dbId = id;
+  if (state.keySig === undefined) state.keySig = 0;
+  if (!state.timeSig) state.timeSig = "4/4";
+  document.getElementById("scoreTitle").value = state.titulo;
+  fecharModal("modalBanco"); buildPiano(); renderAll();
+}
 async function excluirComposicao(id) { await fetch(`/api/composicoes/${id}`, { method: "DELETE" }); abrirListaBanco(); }
 function novaComposicao() { state.dbId = null; state.titulo = "Nova Composição"; document.getElementById("scoreTitle").value = state.titulo; state.instruments.forEach(i => i.notes = []); fecharModal("modalBanco"); renderAll(); }
 
