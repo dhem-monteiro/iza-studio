@@ -28,10 +28,10 @@ ORCHESTRAL_TEMPLATES = {
         "timeSig": "4/4",
         "bpm": 108,
         "instruments": [
-            {"name": "Saxofone Soprano (Si♭)", "clef": "treble", "transpose": 2, "family": "reed"},
-            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed"},
-            {"name": "Saxofone Tenor (Si♭)", "clef": "treble", "transpose": 14, "family": "reed"},
-            {"name": "Saxofone Barítono (Mi♭)", "clef": "treble", "transpose": 21, "family": "reed"},
+            {"name": "Saxofone Soprano (Si♭)", "clef": "treble", "transpose": 2, "family": "reed", "volume": 1.0, "pan": -0.45},
+            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed", "volume": 1.0, "pan": -0.15},
+            {"name": "Saxofone Tenor (Si♭)", "clef": "treble", "transpose": 14, "family": "reed", "volume": 1.0, "pan": 0.2},
+            {"name": "Saxofone Barítono (Mi♭)", "clef": "treble", "transpose": 21, "family": "reed", "volume": 1.05, "pan": 0.45},
         ],
     },
     "chamber_strings": {
@@ -39,10 +39,10 @@ ORCHESTRAL_TEMPLATES = {
         "timeSig": "4/4",
         "bpm": 96,
         "instruments": [
-            {"name": "Violino I", "clef": "treble", "transpose": 0, "family": "strings"},
-            {"name": "Violino II", "clef": "treble", "transpose": 0, "family": "strings"},
-            {"name": "Viola", "clef": "alto", "transpose": 0, "family": "strings"},
-            {"name": "Violoncelo", "clef": "bass", "transpose": 0, "family": "strings"},
+            {"name": "Violino I", "clef": "treble", "transpose": 0, "family": "strings", "volume": 1.0, "pan": -0.55},
+            {"name": "Violino II", "clef": "treble", "transpose": 0, "family": "strings", "volume": 0.95, "pan": -0.2},
+            {"name": "Viola", "clef": "alto", "transpose": 0, "family": "strings", "volume": 0.95, "pan": 0.2},
+            {"name": "Violoncelo", "clef": "bass", "transpose": 0, "family": "strings", "volume": 1.05, "pan": 0.5},
         ],
     },
     "symphonic_winds": {
@@ -50,12 +50,12 @@ ORCHESTRAL_TEMPLATES = {
         "timeSig": "4/4",
         "bpm": 116,
         "instruments": [
-            {"name": "Flauta Transversal", "clef": "treble", "transpose": 0, "family": "woodwind"},
-            {"name": "Clarinete (Si♭)", "clef": "treble", "transpose": 2, "family": "reed"},
-            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed"},
-            {"name": "Trompete (Si♭)", "clef": "treble", "transpose": 2, "family": "brass"},
-            {"name": "Trompa (Fá)", "clef": "treble", "transpose": 7, "family": "brass"},
-            {"name": "Trombone", "clef": "bass", "transpose": 0, "family": "brass"},
+            {"name": "Flauta Transversal", "clef": "treble", "transpose": 0, "family": "woodwind", "volume": 1.0, "pan": -0.5},
+            {"name": "Clarinete (Si♭)", "clef": "treble", "transpose": 2, "family": "reed", "volume": 0.95, "pan": -0.25},
+            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed", "volume": 1.0, "pan": 0.0},
+            {"name": "Trompete (Si♭)", "clef": "treble", "transpose": 2, "family": "brass", "volume": 0.95, "pan": 0.3},
+            {"name": "Trompa (Fá)", "clef": "treble", "transpose": 7, "family": "brass", "volume": 0.9, "pan": -0.1},
+            {"name": "Trombone", "clef": "bass", "transpose": 0, "family": "brass", "volume": 1.0, "pan": 0.5},
         ],
     },
     "brazilian_combo": {
@@ -63,9 +63,9 @@ ORCHESTRAL_TEMPLATES = {
         "timeSig": "2/4",
         "bpm": 92,
         "instruments": [
-            {"name": "Flauta Transversal", "clef": "treble", "transpose": 0, "family": "woodwind"},
-            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed"},
-            {"name": "Piano / Teclado", "clef": "treble", "transpose": 0, "family": "piano"},
+            {"name": "Flauta Transversal", "clef": "treble", "transpose": 0, "family": "woodwind", "volume": 1.0, "pan": -0.35},
+            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed", "volume": 1.0, "pan": 0.35},
+            {"name": "Piano / Teclado", "clef": "treble", "transpose": 0, "family": "piano", "volume": 0.95, "pan": 0.0},
         ],
     },
 }
