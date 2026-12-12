@@ -57,6 +57,11 @@ class YoutubePayload(BaseModel):
     mode: Optional[str] = "mix"
 
 
+@app.api_route("/health", methods=["GET", "HEAD"])
+def health_check():
+    return {"status": "ok"}
+
+
 @app.get("/")
 def index():
     index_file = os.path.join(STATIC_DIR, "index.html")
@@ -269,8 +274,8 @@ async def transcrever_audio(audio: UploadFile = File(...), mode: str = Form("mix
 @app.post("/api/transcrever-youtube")
 async def transcrever_youtube(request: Request):
     body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
-    url = str(body.get("url") or "").strip()
-    mode = str(body.get("mode") or "mix").strip().lower()
+    url = (body.get("url") or "").strip()
+    mode = (body.get("mode") or "mix").strip().lower()
 
     if not url:
         return {"error": "URL do YouTube não informada."}
