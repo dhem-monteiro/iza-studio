@@ -20,45 +20,47 @@
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: 'Plus Jakarta Sans', sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; min-height: 100vh; }
-    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 30; }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .brand-badge { width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #1B263B, #2D3E5E); color: #E0A928; display: grid; place-items: center; font-family: 'Cormorant Garamond', serif; font-size: 24px; font-weight: 700; border: 1px solid var(--gold); }
-    .brand h1 { font-family: 'Cormorant Garamond', serif; font-size: 26px; font-weight: 700; line-height: 1; }
-    .brand span { font-size: 12px; color: var(--gold); font-weight: 600; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    button, select, input { font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 7px 10px; outline: none; }
-    button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: 0; z-index: 30; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-badge { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(135deg, #1B263B, #2D3E5E); color: #E0A928; display: grid; place-items: center; font-family: 'Cormorant Garamond', serif; font-size: 21px; font-weight: 700; border: 1px solid var(--gold); }
+    .brand h1 { font-family: 'Cormorant Garamond', serif; font-size: 23px; font-weight: 700; line-height: 1; }
+    .brand span { font-size: 11px; color: var(--gold); font-weight: 600; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    button, select, input { font-family: inherit; font-size: 12px; border-radius: 7px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); padding: 5px 8px; outline: none; }
+    button { cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
     button:hover:not(:disabled) { border-color: var(--gold); background: var(--surface-alt); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     button.primary { background: var(--ink); color: #FAF8F5; border-color: var(--ink); }
     body.dark button.primary { background: var(--gold); color: #111622; border-color: var(--gold); }
     button.gold { background: var(--gold-soft); color: var(--gold); border-color: var(--gold); }
     button.active { background: var(--gold); color: #FFF; border-color: var(--gold); }
-    .subbar { background: var(--surface-alt); border-bottom: 1px solid var(--border); padding: 8px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-    .group { display: flex; align-items: center; gap: 4px; padding-right: 8px; border-right: 1px solid var(--border); flex-wrap: wrap; }
+    .subbar { background: var(--surface-alt); border-bottom: 1px solid var(--border); padding: 7px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .group { display: flex; align-items: center; gap: 4px; padding-right: 7px; border-right: 1px solid var(--border); flex-wrap: wrap; }
     .group:last-child { border-right: none; }
     .workspace { display: flex; flex: 1; }
-    aside { width: 265px; background: var(--surface); border-right: 1px solid var(--border); padding: 14px; display: flex; flex-direction: column; gap: 14px; }
-    aside h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
-    .inst-card { padding: 9px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); cursor: pointer; }
+    aside { width: 255px; background: var(--surface); border-right: 1px solid var(--border); padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    aside h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
+    .inst-card { padding: 8px 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); cursor: pointer; }
     .inst-card.selected { border-color: var(--gold); background: var(--gold-soft); }
-    .inst-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 13px; }
+    .inst-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 12px; gap: 4px; }
     .inst-sub { font-size: 11px; color: var(--ink-muted); margin-top: 3px; display: flex; justify-content: space-between; }
-    .mini-btns button { padding: 2px 6px; font-size: 11px; border-radius: 5px; }
+    .mini-btns { display: flex; gap: 3px; }
+    .mini-btns button { padding: 2px 5px; font-size: 10px; border-radius: 5px; }
     .mini-btns button.muted-on { background: #DC2626; color: #FFF; border-color: #DC2626; }
     .mini-btns button.solo-on { background: var(--gold); color: #FFF; border-color: var(--gold); }
-    main { flex: 1; padding: 24px; display: flex; flex-direction: column; align-items: center; overflow-x: auto; }
-    .sheet-paper { width: 100%; max-width: 1040px; background: #FFFFFF; color: #1B263B; border: 1px solid #DFD7C8; border-radius: 6px; box-shadow: 0 12px 35px rgba(27, 38, 59, 0.08); padding: 36px 40px; }
-    .sheet-header { text-align: center; margin-bottom: 24px; border-bottom: 1px solid #EAE3D5; padding-bottom: 16px; }
+    main { flex: 1; padding: 20px; display: flex; flex-direction: column; align-items: center; overflow-x: auto; }
+    .sheet-paper { width: 100%; max-width: 1040px; background: #FFFFFF; color: #1B263B; border: 1px solid #DFD7C8; border-radius: 6px; box-shadow: 0 12px 35px rgba(27, 38, 59, 0.08); padding: 32px 36px; }
+    .sheet-header { text-align: center; margin-bottom: 22px; border-bottom: 1px solid #EAE3D5; padding-bottom: 14px; }
+    .part-badge { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #9A3412; background: #FEF3C7; border: 1px solid #F59E0B; border-radius: 999px; padding: 2px 10px; margin-bottom: 6px; }
     .sheet-title-input { font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 700; text-align: center; border: none; background: transparent; color: #1B263B; width: 100%; }
     .sheet-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 13px; color: #5C677D; margin-top: 8px; }
-    .staff-block { margin-bottom: 28px; overflow-x: auto; }
-    .staff-label { font-weight: 700; font-size: 13px; color: #1B263B; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; }
+    .staff-block { margin-bottom: 26px; overflow-x: auto; }
+    .staff-label { font-weight: 700; font-size: 13px; color: #1B263B; margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
     svg.score-svg { width: 100%; min-width: 920px; display: block; cursor: crosshair; user-select: none; margin-bottom: 6px; }
-    .piano-dock { background: var(--surface); border-top: 1px solid var(--border); padding: 10px 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-    .piano-keys { display: flex; position: relative; height: 92px; user-select: none; }
-    .key-white { width: 38px; height: 92px; background: #FFF; border: 1px solid #CBD5E1; border-radius: 0 0 6px 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; font-size: 11px; color: #475569; cursor: pointer; }
-    .key-black { width: 24px; height: 56px; background: #1B263B; color: #FFF; border-radius: 0 0 5px 5px; position: absolute; top: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; font-size: 10px; cursor: pointer; }
+    .piano-dock { background: var(--surface); border-top: 1px solid var(--border); padding: 8px 16px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .piano-keys { display: flex; position: relative; height: 86px; user-select: none; }
+    .key-white { width: 36px; height: 86px; background: #FFF; border: 1px solid #CBD5E1; border-radius: 0 0 6px 6px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px; font-size: 10px; color: #475569; cursor: pointer; }
+    .key-black { width: 22px; height: 52px; background: #1B263B; color: #FFF; border-radius: 0 0 5px 5px; position: absolute; top: 0; z-index: 2; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px; font-size: 9px; cursor: pointer; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55); display: none; place-items: center; z-index: 60; padding: 16px; }
     .modal-backdrop.open { display: grid; }
     .modal { background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 14px; max-width: 540px; width: 100%; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
@@ -66,11 +68,11 @@
     .field { display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 12px; font-weight: 700; color: var(--ink-muted); }
     .db-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; }
-    .status-pill { font-size: 12px; color: var(--success); font-weight: 600; }
+    .status-pill { font-size: 11px; color: var(--success); font-weight: 600; }
     @media print {
-      header, .subbar, aside, .piano-dock { display: none !important; }
+      header, .subbar, aside, .piano-dock, .staff-hint { display: none !important; }
       body, main { background: #FFF !important; padding: 0 !important; }
-      .sheet-paper { box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 10mm !important; }
+      .sheet-paper { box-shadow: none !important; border: none !important; max-width: 100% !important; padding: 8mm !important; }
     }
   </style>
 </head>
@@ -85,33 +87,34 @@
     </div>
   </div>
   <div class="toolbar">
-    <button class="primary" onclick="togglePlay()">▶ Tocar</button>
+    <button class="primary" id="btnPlayMain" onclick="togglePlay()">▶ Tocar</button>
     <button onclick="stopPlay()">⏹ Parar</button>
     <button id="btnLoop" onclick="toggleLoop()">🔁 Loop</button>
     <button id="btnMetro" onclick="toggleMetronome()">⏱️ Metrônomo</button>
-    <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;" title="Volume geral da orquestra">
-      🔊 <input type="range" id="masterVolSlider" min="0.1" max="1.5" step="0.05" value="1.0" style="width:68px;" oninput="masterVolume = Number(this.value)" />
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;" title="Volume geral da orquestra">
+      🔊 <input type="range" id="masterVolSlider" min="0.1" max="1.5" step="0.05" value="1.0" style="width:62px;" oninput="masterVolume = Number(this.value)" />
     </label>
     <button id="btnUndo" onclick="undoAction()" title="Desfazer (Ctrl+Z)" disabled>↩</button>
     <button id="btnRedo" onclick="redoAction()" title="Refazer (Ctrl+Y)" disabled>↪</button>
     <button class="gold" onclick="abrirModal('modalTranscricao')">🎬 YouTube / Áudio / Mic</button>
     <button onclick="salvarNoBanco()">💾 Salvar</button>
     <button onclick="abrirListaBanco()">📂 Salvas</button>
-    <button onclick="exportarMusicXML()">📤 MusicXML</button>
+    <button onclick="exportarMusicXML()" title="Exporta grade completa em MusicXML">📤 XML Grade</button>
+    <button onclick="exportarPartesIndividuaisXML()" title="Exporta uma parte cavada transposta em MusicXML para cada instrumento">📦 XML Partes</button>
     <button onclick="document.getElementById('xmlImportInput').click()">📥 XML</button>
     <input type="file" id="xmlImportInput" accept=".xml,.musicxml" style="display:none;" onchange="importarMusicXML(event)" />
     <button onclick="exportarMIDI()">🎹 MIDI</button>
     <button onclick="document.getElementById('midiImportInput').click()">📥 MIDI</button>
     <input type="file" id="midiImportInput" accept=".mid,.midi" style="display:none;" onchange="importarMIDI(event)" />
     <button onclick="exportarPNG()">🖼️ PNG</button>
-    <button onclick="window.print()">🖨️ PDF</button>
+    <button onclick="window.print()" title="Imprime ou salva em PDF a Grade ou a Parte Cavada selecionada">🖨️ PDF / Parte</button>
     <button onclick="document.body.classList.toggle('dark')">🌓</button>
   </div>
 </header>
 
 <div class="subbar">
   <div class="group">
-    <span style="font-size:12px;font-weight:700;">Figura:</span>
+    <span style="font-size:11px;font-weight:700;">Figura:</span>
     <button class="dur-btn" data-dur="w" onclick="setDur('w')" title="Semibreve (1)">𝅝</button>
     <button class="dur-btn" data-dur="h" onclick="setDur('h')" title="Mínima (2)">𝅗𝅥</button>
     <button class="dur-btn active" data-dur="q" onclick="setDur('q')" title="Semínima (3)">♩</button>
@@ -130,15 +133,15 @@
   </div>
 
   <div class="group">
-    <span style="font-size:12px;font-weight:700;">Polifonia:</span>
+    <span style="font-size:11px;font-weight:700;">Polifonia:</span>
     <button id="btnChordMode" onclick="toggleChordMode()" title="Empilha notas simultâneas no acorde selecionado (Atalho M ou Shift+Clique)">🎹 Acorde: Off</button>
-    <button id="btnVoice1" class="active" onclick="setActiveVoice(1)" title="Editar Voz 1 (Hastes para cima em polifonia - Atalho V)">🗣️ Voz 1</button>
-    <button id="btnVoice2" onclick="setActiveVoice(2)" title="Editar Voz 2 (Hastes para baixo em polifonia - Atalho V)">🗣️ Voz 2</button>
+    <button id="btnVoice1" class="active" onclick="setActiveVoice(1)" title="Editar Voz 1 (Hastes para cima - Atalho V)">🗣️ Voz 1</button>
+    <button id="btnVoice2" onclick="setActiveVoice(2)" title="Editar Voz 2 (Hastes para baixo - Atalho V)">🗣️ Voz 2</button>
     <button id="btnInsertMode" onclick="toggleInsertMode()" title="Define se novas notas/pausas entram no final ou após a nota selecionada">➕ Inserir: No Final</button>
   </div>
 
   <div class="group">
-    <span style="font-size:12px;font-weight:700;">Forma &amp; Compassos:</span>
+    <span style="font-size:11px;font-weight:700;">Forma &amp; Compassos:</span>
     <button class="gold" onclick="adicionarCompassos(1)">+1</button>
     <button class="gold" onclick="adicionarCompassos(4)">+4</button>
     <button id="btnPickup" onclick="togglePickup()" title="Define o 1º compasso como anacruse">🎵 Anacruse</button>
@@ -166,12 +169,12 @@
       <option value="clear">Limpar Expressão</option>
     </select>
     <button onclick="inserirMudancaCompasso()" title="Altera a fórmula de compasso a partir do compasso selecionado">⏱️ Mudar Compasso</button>
-    <button onclick="completarCompassosComPausas()" title="Preenche com pausas os ticks faltantes nos compassos incompletos">🪄 Completar Pausas</button>
+    <button onclick="completarCompassosComPausas()" title="Preenche com pausas os tempos faltantes nos compassos incompletos">🪄 Completar Pausas</button>
     <button class="gold" onclick="analisarHarmonia()" title="Identifica os acordes simultâneos da grade e escreve as cifras">🪄 Cifrar Harmonia</button>
   </div>
 
   <div class="group">
-    <span style="font-size:12px;font-weight:700;">Tom:</span>
+    <span style="font-size:11px;font-weight:700;">Tom:</span>
     <select id="keySigSelect" onchange="pushHistory(); state.keySig = Number(this.value); buildPiano(); renderScore();">
       <option value="0">Dó Maior / Lá m (0)</option>
       <option value="1">Sol Maior / Mi m (1♯)</option>
@@ -189,7 +192,7 @@
       <option value="-6">Sol♭ Maior / Mi♭ m (6♭)</option>
       <option value="-7">Dó♭ Maior / Lá♭ m (7♭)</option>
     </select>
-    <span style="font-size:12px;font-weight:700;">Compasso:</span>
+    <span style="font-size:11px;font-weight:700;">Compasso:</span>
     <select id="timeSigSelect" onchange="alterarCompasso(this.value)">
       <option value="4/4" selected>4/4</option>
       <option value="3/4">3/4</option>
@@ -205,7 +208,13 @@
 
   <div class="group">
     <button id="btnTransposeMode" class="gold" onclick="toggleTransposedView()">🎼 Modo: Partes Transpostas</button>
-    <select id="viewFilter" onchange="renderScore()"><option value="all">Grade Completa</option></select>
+    <select id="viewFilter" onchange="renderScore()" title="Alterne entre a Grade do Regente ou uma Parte Cavada individual">
+      <option value="all">Grade Completa (Regente)</option>
+    </select>
+    <button onclick="transporFaixaOuGrade(1)" title="Sobe +1 semitom na faixa/grade exibida">♯ +1 st</button>
+    <button onclick="transporFaixaOuGrade(-1)" title="Desce -1 semitom na faixa/grade exibida">♭ -1 st</button>
+    <button onclick="transporFaixaOuGrade(12)" title="Sobe +1 oitava na faixa/grade exibida">+8ª</button>
+    <button onclick="transporFaixaOuGrade(-12)" title="Desce -1 oitava na faixa/grade exibida">-8ª</button>
   </div>
 
   <div class="group">
@@ -217,10 +226,10 @@
       <option value="128">Allegro (128)</option>
       <option value="156">Presto (156)</option>
     </select>
-    <label style="font-size:12px;font-weight:700;">BPM:</label>
-    <input type="number" id="bpmInput" value="104" min="40" max="220" style="width:60px;" onchange="state.bpm = +this.value; renderScore();" />
-    <button onclick="moverTomSelecionado(1)">↑</button>
-    <button onclick="moverTomSelecionado(-1)">↓</button>
+    <label style="font-size:11px;font-weight:700;">BPM:</label>
+    <input type="number" id="bpmInput" value="104" min="40" max="220" style="width:56px;" onchange="state.bpm = +this.value; renderScore();" />
+    <button onclick="moverTomSelecionado(1)" title="Sobe nota selecionada (+1 st)">↑</button>
+    <button onclick="moverTomSelecionado(-1)" title="Desce nota selecionada (-1 st)">↓</button>
     <button onclick="alternarEnarmoniaSelecionada()" title="Alterna grafia enarmônica (ex: F♯ ↔ G♭ - Atalho E)">♯/♭ Enarmonia</button>
     <button onclick="editarArticulacaoSelecionada()" title="Cicla articulações: staccato, staccatissimo, accent, marcato, tenuto">•&gt; Artic.</button>
     <select id="ornamentSelect" onchange="aplicarOrnamentoSelecionado(this.value)" title="Ornamentos na nota selecionada">
@@ -236,9 +245,9 @@
     <button onclick="editarDinamicaSelecionada()">𝆑 Dinâm.</button>
     <button onclick="editarCifraSelecionada()">🎸 Cifra</button>
     <button onclick="editarLetraSelecionada()">🎤 Letra</button>
-    <button onclick="removerUltimaNota()">⌫</button>
+    <button onclick="removerUltimaNota()" title="Remove nota selecionada (Delete/Backspace)">⌫</button>
   </div>
-  <span class="status-pill" id="dbStatus">● Fase 5: Expressão, Forma Clássica &amp; Ornamentos</span>
+  <span class="status-pill" id="dbStatus">● Fase 6: Partes Cavadas, Armadura Transposta &amp; Forma Real</span>
 </div>
 
 <div class="workspace">
@@ -270,6 +279,7 @@
   <main>
     <div class="sheet-paper">
       <div class="sheet-header">
+        <div id="partCavadaBadge" class="part-badge" style="display:none;"></div>
         <input class="sheet-title-input" id="scoreTitle" value="Serenata para Maiza" />
         <div class="sheet-meta">
           <span>Arranjo: <strong>Maiza Dos Santos Leão</strong></span>
@@ -283,14 +293,14 @@
 </div>
 
 <div class="piano-dock">
-  <div style="display:flex; gap:10px; align-items:center; font-size:12px; flex-wrap:wrap;">
+  <div style="display:flex; gap:10px; align-items:center; font-size:11px; flex-wrap:wrap;">
     <strong>Piano Virtual:</strong>
     <select id="octaveSelect" onchange="buildPiano()">
       <option value="3">C3 – B4</option>
       <option value="4" selected>C4 – B5 (Central)</option>
       <option value="5">C5 – B6</option>
     </select>
-    <span style="color:var(--ink-muted);">Atalhos: <strong>1–7</strong> figura • <strong>E</strong> enarmonia • <strong>M</strong> ou <strong>Shift+Clique</strong> acorde • <strong>V</strong> Voz 1/2 • <strong>T</strong> tercina • <strong>R</strong> pausa</span>
+    <span style="color:var(--ink-muted);">Atalhos: <strong>Espaço</strong> tocar/parar • <strong>1–7</strong> figura • <strong>↑/↓</strong> tom • <strong>E</strong> enarmonia • <strong>M</strong> ou <strong>Shift+Clique</strong> acorde • <strong>V</strong> Voz 1/2 • <strong>T</strong> tercina • <strong>R</strong> pausa</span>
   </div>
   <div class="piano-keys" id="pianoKeys"></div>
 </div>
@@ -302,14 +312,15 @@
     <div class="field">
       <label>Tipo de Áudio (Separação Inteligente)</label>
       <select id="transcModo">
-        <option value="mix" selected>Música Completa / Banda (isola a melodia e remove bateria/baixo)</option>
+        <option value="mix" selected>Música Completa / Banda (isola a melodia principal)</option>
         <option value="solo">Instrumento Solo / Voz Limpa (toda a extensão grave e aguda)</option>
+        <option value="poly">Polifônico / Harmonia (captura acordes simultâneos)</option>
       </select>
     </div>
     <div class="field">
       <label>Pós-processamento de Transcrição</label>
       <select id="transcPosProcess">
-        <option value="none" selected>Manter melodia limpa</option>
+        <option value="none" selected>Manter transcrição limpa</option>
         <option value="harmonize">Cifrar harmonia automaticamente após transcrever</option>
       </select>
     </div>
@@ -369,14 +380,14 @@ const PITCH_CLASS_TO_STEP = {
   11: { step: "B", alter: 0 }
 };
 
+const SEMITONE_TO_FIFTHS = {
+  0: 0, 7: 1, 2: 2, 9: 3, 4: 4, 11: 5, 6: 6,
+  5: -1, 10: -2, 3: -3, 8: -4, 1: -5
+};
+
 const ARTICULATION_CYCLE = [null, "staccato", "staccatissimo", "accent", "marcato", "tenuto"];
 const DYNAMIC_CYCLE = ["", "pp", "p", "mp", "mf", "f", "ff"];
-const ORNAMENT_LABELS = {
-  trill: "tr",
-  mordent: "mord",
-  turn: "turn",
-  gliss: "gliss."
-};
+const ORNAMENT_LABELS = { trill: "tr", mordent: "mord", turn: "turn", gliss: "gliss." };
 const FORMAL_NAV_LABELS = {
   segno: "𝄋 Segno",
   coda: "𝄌 Coda",
@@ -499,7 +510,7 @@ let audioCtx = null;
 let masterVolume = 1.0;
 let isPlaying = false;
 let playTimer = null;
-let playheadBeat = 0;
+let activePlayMeasureIdx = -1;
 
 function ensureAudio() {
   if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -528,12 +539,12 @@ function triggerMetronomeTick(accent = false, when = null) {
   osc.stop(startTime + 0.05);
 }
 
-function playSingleTone(midi, durationSec = 0.45, family = "piano", articulation = null, dynamic = "mf", when = null) {
+function playSingleTone(midi, durationSec = 0.45, family = "piano", articulation = null, dynamic = "mf", dynScale = 1.0, when = null) {
   const ctx = ensureAudio();
   const now = when ?? ctx.currentTime;
   const freq = midiToFreq(midi);
   const dynMap = { pp: 0.35, p: 0.55, mp: 0.75, mf: 1.0, f: 1.25, ff: 1.45 };
-  const dynGain = dynMap[dynamic] ?? 1.0;
+  const dynGain = (dynMap[dynamic] ?? 1.0) * dynScale;
 
   let effDur = durationSec;
   let attack = 0.015;
@@ -545,11 +556,11 @@ function playSingleTone(midi, durationSec = 0.45, family = "piano", articulation
     effDur = Math.max(0.05, durationSec * 0.25);
   } else if (articulation === "accent") {
     attack = 0.006;
-    peak = Math.min(0.32, 0.23 * dynGain * masterVolume);
+    peak = Math.min(0.34, 0.23 * dynGain * masterVolume);
   } else if (articulation === "marcato") {
     attack = 0.005;
     effDur = Math.max(0.09, durationSec * 0.65);
-    peak = Math.min(0.35, 0.25 * dynGain * masterVolume);
+    peak = Math.min(0.36, 0.25 * dynGain * masterVolume);
   } else if (articulation === "tenuto") {
     effDur = Math.max(durationSec * 0.96, 0.08);
     attack = 0.01;
@@ -613,7 +624,7 @@ function playSingleTone(midi, durationSec = 0.45, family = "piano", articulation
   osc2.stop(now + Math.max(0.07, effDur + 0.02));
 }
 
-function playNoteEvent(noteObj, baseBeatDur, family = "piano", when = null) {
+function playNoteEvent(noteObj, baseBeatDur, family = "piano", dynScale = 1.0, when = null) {
   if (!noteObj || noteObj.isRest) return;
   const ctx = ensureAudio();
   const startAt = when ?? ctx.currentTime;
@@ -621,35 +632,37 @@ function playNoteEvent(noteObj, baseBeatDur, family = "piano", when = null) {
   const orn = noteObj.ornament || "";
   const art = noteObj.articulation || null;
   const dyn = noteObj.dynamic || "mf";
+  const fermataMult = noteObj.fermata ? 1.75 : 1.0;
+  const totalDur = baseBeatDur * fermataMult;
 
   pitches.forEach(midi => {
     if (orn === "trill") {
-      const steps = Math.max(2, Math.min(8, Math.floor(baseBeatDur / 0.12)));
-      const subDur = Math.max(0.05, baseBeatDur / steps);
+      const steps = Math.max(2, Math.min(8, Math.floor(totalDur / 0.12)));
+      const subDur = Math.max(0.05, totalDur / steps);
       for (let i = 0; i < steps; i++) {
         const m = (i % 2 === 0) ? midi : midi + 2;
-        playSingleTone(m, subDur * 0.95, family, art, dyn, startAt + i * subDur);
+        playSingleTone(m, subDur * 0.95, family, art, dyn, dynScale, startAt + i * subDur);
       }
     } else if (orn === "mordent") {
-      const d3 = Math.max(0.05, Math.min(baseBeatDur * 0.2, 0.12));
-      playSingleTone(midi, d3, family, art, dyn, startAt);
-      playSingleTone(midi - 1, d3, family, art, dyn, startAt + d3);
-      playSingleTone(midi, Math.max(0.08, baseBeatDur - d3 * 2), family, art, dyn, startAt + d3 * 2);
+      const d3 = Math.max(0.05, Math.min(totalDur * 0.2, 0.12));
+      playSingleTone(midi, d3, family, art, dyn, dynScale, startAt);
+      playSingleTone(midi - 1, d3, family, art, dyn, dynScale, startAt + d3);
+      playSingleTone(midi, Math.max(0.08, totalDur - d3 * 2), family, art, dyn, dynScale, startAt + d3 * 2);
     } else if (orn === "turn") {
-      const qtr = Math.max(0.05, Math.min(baseBeatDur * 0.2, 0.11));
-      playSingleTone(midi + 2, qtr, family, art, dyn, startAt);
-      playSingleTone(midi, qtr, family, art, dyn, startAt + qtr);
-      playSingleTone(midi - 1, qtr, family, art, dyn, startAt + qtr * 2);
-      playSingleTone(midi, Math.max(0.08, baseBeatDur - qtr * 3), family, art, dyn, startAt + qtr * 3);
+      const qtr = Math.max(0.05, Math.min(totalDur * 0.2, 0.11));
+      playSingleTone(midi + 2, qtr, family, art, dyn, dynScale, startAt);
+      playSingleTone(midi, qtr, family, art, dyn, dynScale, startAt + qtr);
+      playSingleTone(midi - 1, qtr, family, art, dyn, dynScale, startAt + qtr * 2);
+      playSingleTone(midi, Math.max(0.08, totalDur - qtr * 3), family, art, dyn, dynScale, startAt + qtr * 3);
     } else if (orn === "gliss") {
-      const steps = Math.max(2, Math.min(6, Math.floor(baseBeatDur / 0.1)));
-      const subDur = Math.max(0.05, baseBeatDur / steps);
+      const steps = Math.max(2, Math.min(6, Math.floor(totalDur / 0.1)));
+      const subDur = Math.max(0.05, totalDur / steps);
       for (let i = 0; i < steps; i++) {
         const m = midi + Math.round((i / Math.max(1, steps - 1)) * 2);
-        playSingleTone(m, subDur * 0.95, family, art, dyn, startAt + i * subDur);
+        playSingleTone(m, subDur * 0.95, family, art, dyn, dynScale, startAt + i * subDur);
       }
     } else {
-      playSingleTone(midi, baseBeatDur, family, art, dyn, startAt);
+      playSingleTone(midi, totalDur, family, art, dyn, dynScale, startAt);
     }
   });
 }
@@ -708,6 +721,40 @@ function getTempoLabel(bpm) {
   if (bpm < 118) return "Moderato";
   if (bpm < 144) return "Allegro";
   return "Presto";
+}
+
+function getInstrumentKeySig(baseKeySig, inst) {
+  if (!state.transposedView || !inst || !inst.transpose) return Number(baseKeySig || 0);
+  const semi = ((inst.transpose % 12) + 12) % 12;
+  const shift = SEMITONE_TO_FIFTHS[semi] || 0;
+  let fifths = Number(baseKeySig || 0) + shift;
+  while (fifths > 7) fifths -= 12;
+  while (fifths < -7) fifths += 12;
+  return fifths;
+}
+
+function transporFaixaOuGrade(semitones) {
+  if (!semitones) return;
+  const filterVal = document.getElementById("viewFilter").value;
+  pushHistory();
+  const targets = filterVal === "all"
+    ? state.instruments
+    : [state.instruments[parseInt(filterVal, 10)]].filter(Boolean);
+
+  targets.forEach(inst => {
+    inst.measures.forEach(m => {
+      m.notes.forEach(n => {
+        if (n.isRest) return;
+        const pitches = getNotePitches(n).map(p => Math.max(36, Math.min(96, p + semitones)));
+        n.pitches = pitches;
+        n.midi = pitches[pitches.length - 1];
+      });
+    });
+  });
+
+  renderScore();
+  const scopeLabel = filterVal === "all" ? "toda a grade" : (targets[0]?.name || "faixa");
+  setStatus(`Transposto ${semitones > 0 ? "+" : ""}${semitones} st em ${scopeLabel}`);
 }
 
 function aplicarExpressaoTempo(val) {
@@ -912,7 +959,6 @@ function getDisplayedMidi(midi, inst) {
 function getAccidentalInfo(midi, keySig = state.keySig, accidentalPref = null) {
   const pc = ((midi % 12) + 12) % 12;
   if (accidentalPref === "sharp") {
-    const info = PITCH_CLASS_TO_STEP[pc];
     const sharpMap = { 0: "C", 1: "C", 2: "D", 3: "D", 4: "E", 5: "F", 6: "F", 7: "G", 8: "G", 9: "A", 10: "A", 11: "B" };
     const isSharp = [1, 3, 6, 8, 10].includes(pc);
     return { step: sharpMap[pc], alter: isSharp ? 1 : 0, accSymbol: isSharp ? "♯" : "" };
@@ -986,7 +1032,7 @@ function buildPiano() {
         const bMidi = (o + 1) * 12 + blackOffsets[pc];
         const bKey = document.createElement("div");
         bKey.className = "key-black";
-        bKey.style.left = `${(whiteIdx + 1) * 38 - 12}px`;
+        bKey.style.left = `${(whiteIdx + 1) * 36 - 11}px`;
         bKey.textContent = `${NOTE_NAMES_SHARP[blackOffsets[pc]].replace("#","♯")}`;
         bKey.onclick = (e) => { e.stopPropagation(); handlePianoInput(bMidi, e.shiftKey); };
         container.appendChild(bKey);
@@ -994,7 +1040,7 @@ function buildPiano() {
       whiteIdx++;
     });
   }
-  container.style.width = `${whiteIdx * 38}px`;
+  container.style.width = `${whiteIdx * 36}px`;
 }
 
 function appendNoteObject(noteObj, stackAsChord = false) {
@@ -1381,8 +1427,8 @@ function removerInstrumento(idx, ev) {
 function refreshInstrumentSelectors() {
   const filterSel = document.getElementById("viewFilter");
   const prevFilter = filterSel.value;
-  filterSel.innerHTML = `<option value="all">Grade Completa</option>` +
-    state.instruments.map((inst, i) => `<option value="${i}">${inst.name}</option>`).join("");
+  filterSel.innerHTML = `<option value="all">Grade Completa (Regente)</option>` +
+    state.instruments.map((inst, i) => `<option value="${i}">Parte: ${inst.name}</option>`).join("");
   if ([...filterSel.options].some(o => o.value === prevFilter)) filterSel.value = prevFilter;
 
   const tSel = document.getElementById("transcInstIndex");
@@ -1416,6 +1462,31 @@ function renderInstrumentsSidebar() {
     `;
     list.appendChild(card);
   });
+}
+
+function drawKeySignatureGlyphs(svg, keySig, clef, startX, topLineY) {
+  if (!keySig) return 0;
+  const ns = "http://www.w3.org/2000/svg";
+  const count = Math.min(7, Math.abs(keySig));
+  const isSharp = keySig > 0;
+  const sharpPosTreble = [4, 1, 5, 2, -1, 3, 0];
+  const flatPosTreble  = [0, 3, -1, 2, -2, 1, -3];
+  const clefShift = clef === "bass" ? -2 : (clef === "alto" ? -1 : (clef === "tenor" ? 1 : 0));
+  const arr = isSharp ? sharpPosTreble : flatPosTreble;
+
+  for (let i = 0; i < count; i++) {
+    const pos = arr[i] + clefShift;
+    const y = topLineY + 18 - pos * 4.5 + 4;
+    const tx = document.createElementNS(ns, "text");
+    tx.setAttribute("x", String(startX + i * 8));
+    tx.setAttribute("y", String(y));
+    tx.setAttribute("font-size", "13");
+    tx.setAttribute("font-weight", "700");
+    tx.setAttribute("fill", "#1B263B");
+    tx.textContent = isSharp ? "♯" : "♭";
+    svg.appendChild(tx);
+  }
+  return count * 8 + 4;
 }
 
 function drawOrnamentGlyph(svg, x, y, ornament) {
@@ -1511,6 +1582,18 @@ function renderScore() {
   document.getElementById("metaBpm").textContent = state.bpm;
 
   const filterVal = document.getElementById("viewFilter").value;
+  const partBadge = document.getElementById("partCavadaBadge");
+  if (filterVal !== "all" && state.instruments[parseInt(filterVal, 10)]) {
+    const soloInst = state.instruments[parseInt(filterVal, 10)];
+    const modeTxt = state.transposedView && soloInst.transpose !== 0
+      ? `Transposta (${soloInst.transpose > 0 ? "+" : ""}${soloInst.transpose} st)`
+      : "Som Real (Concert)";
+    partBadge.style.display = "inline-block";
+    partBadge.textContent = `Parte Cavada • ${soloInst.name} — ${modeTxt}`;
+  } else {
+    partBadge.style.display = "none";
+  }
+
   const container = document.getElementById("stavesContainer");
   container.innerHTML = "";
 
@@ -1526,15 +1609,16 @@ function renderScore() {
 
   indicesToRender.forEach(instIdx => {
     const inst = state.instruments[instIdx];
+    const effectiveKeySig = getInstrumentKeySig(state.keySig, inst);
     const block = document.createElement("div");
     block.className = "staff-block";
 
     const label = document.createElement("div");
     label.className = "staff-label";
     const transpText = state.transposedView && inst.transpose !== 0
-      ? ` — Escrito (${inst.transpose > 0 ? "+" : ""}${inst.transpose} st)`
+      ? ` — Escrito (${inst.transpose > 0 ? "+" : ""}${inst.transpose} st • Armadura ${effectiveKeySig >= 0 ? "+" + effectiveKeySig + "♯" : Math.abs(effectiveKeySig) + "♭"})`
       : " — Som Real";
-    label.innerHTML = `<span>${inst.name}${transpText}</span><span style="font-size:11px;color:#5C677D;">Clique na pauta para inserir • Clique na nota para selecionar</span>`;
+    label.innerHTML = `<span>${inst.name}${transpText}</span><span class="staff-hint" style="font-size:11px;color:#5C677D;">Clique na pauta para inserir • Clique na nota para selecionar</span>`;
     block.appendChild(label);
 
     const svg = document.createElementNS(ns, "svg");
@@ -1548,7 +1632,6 @@ function renderScore() {
 
     for (let r = 0; r < rows; r++) {
       const topLineY = 36 + r * rowHeight;
-      const measureW = (width - 60) / measuresPerRow;
 
       for (let line = 0; line < 5; line++) {
         const y = topLineY + line * 9;
@@ -1569,11 +1652,25 @@ function renderScore() {
       else clefText.textContent = "𝄞";
       svg.appendChild(clefText);
 
+      const keyOffsetW = drawKeySignatureGlyphs(svg, effectiveKeySig, inst.clef, 52, topLineY);
+      const rowLeftStart = 54 + keyOffsetW;
+      const measureW = (width - 24 - rowLeftStart) / measuresPerRow;
+
       for (let c = 0; c < measuresPerRow; c++) {
         const mIdx = r * measuresPerRow + c;
         if (mIdx >= inst.measures.length) break;
         const m = inst.measures[mIdx];
-        const xStart = 54 + c * measureW;
+        const xStart = rowLeftStart + c * measureW;
+
+        if (mIdx === activePlayMeasureIdx) {
+          const playBg = document.createElementNS(ns, "rect");
+          playBg.setAttribute("x", String(xStart));
+          playBg.setAttribute("y", String(topLineY - 6));
+          playBg.setAttribute("width", String(measureW));
+          playBg.setAttribute("height", "48");
+          playBg.setAttribute("fill", "rgba(224, 169, 40, 0.16)");
+          svg.appendChild(playBg);
+        }
 
         const bar = document.createElementNS(ns, "path");
         bar.setAttribute("d", `M ${xStart + measureW} ${topLineY} V ${topLineY + 36}`);
@@ -1619,7 +1716,7 @@ function renderScore() {
 
         if (mIdx === 0 && r === 0) {
           const tsTxt = document.createElementNS(ns, "text");
-          tsTxt.setAttribute("x", "58");
+          tsTxt.setAttribute("x", String(xStart + 4));
           tsTxt.setAttribute("y", String(topLineY + 17));
           tsTxt.setAttribute("font-size", "13");
           tsTxt.setAttribute("font-weight", "700");
@@ -1628,7 +1725,7 @@ function renderScore() {
           svg.appendChild(tsTxt);
 
           const tsBot = document.createElementNS(ns, "text");
-          tsBot.setAttribute("x", "58");
+          tsBot.setAttribute("x", String(xStart + 4));
           tsBot.setAttribute("y", String(topLineY + 32));
           tsBot.setAttribute("font-size", "13");
           tsBot.setAttribute("font-weight", "700");
@@ -1660,8 +1757,8 @@ function renderScore() {
         };
         svg.appendChild(hitArea);
 
-        const baseX = xStart + (mIdx === 0 && r === 0 ? 30 : 18);
-        const spanW = measureW - (mIdx === 0 && r === 0 ? 44 : 28);
+        const baseX = xStart + (mIdx === 0 && r === 0 ? 26 : 16);
+        const spanW = measureW - (mIdx === 0 && r === 0 ? 38 : 24);
         const stepX = m.notes.length ? spanW / m.notes.length : spanW;
 
         m.notes.forEach((n, nIdx) => {
@@ -1723,7 +1820,7 @@ function renderScore() {
                 svg.appendChild(ledger);
               }
 
-              const accInfo = getAccidentalInfo(dispMidi, state.keySig, n.accidentalPref);
+              const accInfo = getAccidentalInfo(dispMidi, effectiveKeySig, n.accidentalPref);
               if (accInfo.accSymbol) {
                 const accT = document.createElementNS(ns, "text");
                 accT.setAttribute("x", String(nx - 14));
@@ -1859,13 +1956,87 @@ function renderScore() {
   });
 }
 
+function buildFormalMeasureSequence() {
+  const refMeasures = state.instruments[0]?.measures || [];
+  const total = refMeasures.length;
+  if (!total) return [0];
+
+  const seq = [];
+  const repeatDone = {};
+  let dcOrDsActive = false;
+  let codaJumped = false;
+  let idx = 0;
+  let guard = 0;
+
+  while (idx >= 0 && idx < total && guard < 256) {
+    guard++;
+    const m = refMeasures[idx] || {};
+
+    if (m.ending === 1 && Object.values(repeatDone).some(Boolean)) {
+      const nextEnding = refMeasures.findIndex((cand, cIdx) => cIdx > idx && cand.ending === 2);
+      if (nextEnding !== -1) {
+        idx = nextEnding;
+        continue;
+      }
+    }
+
+    seq.push(idx);
+
+    if (m.repeatEnd && !repeatDone[idx]) {
+      repeatDone[idx] = true;
+      let startIdx = 0;
+      for (let back = idx; back >= 0; back--) {
+        if (refMeasures[back]?.repeatStart) {
+          startIdx = back;
+          break;
+        }
+      }
+      idx = startIdx;
+      continue;
+    }
+
+    if (dcOrDsActive && m.formalMark === "fine") {
+      break;
+    }
+
+    if (dcOrDsActive && m.formalMark === "coda" && !codaJumped) {
+      const targetCoda = refMeasures.findIndex((cand, cIdx) => cIdx > idx && cand.formalMark === "coda");
+      if (targetCoda !== -1) {
+        codaJumped = true;
+        idx = targetCoda;
+        continue;
+      }
+    }
+
+    if (!dcOrDsActive && (m.formalMark === "dc_fine" || m.formalMark === "dc_coda")) {
+      dcOrDsActive = true;
+      idx = 0;
+      continue;
+    }
+
+    if (!dcOrDsActive && (m.formalMark === "ds_fine" || m.formalMark === "ds_coda")) {
+      dcOrDsActive = true;
+      const segnoIdx = refMeasures.findIndex(cand => cand.formalMark === "segno");
+      idx = segnoIdx !== -1 ? segnoIdx : 0;
+      continue;
+    }
+
+    idx++;
+  }
+
+  return seq.length ? seq : [0];
+}
+
 function stopPlay() {
   isPlaying = false;
   if (playTimer) {
     clearTimeout(playTimer);
     playTimer = null;
   }
-  playheadBeat = 0;
+  activePlayMeasureIdx = -1;
+  const btn = document.getElementById("btnPlayMain");
+  if (btn) btn.textContent = "▶ Tocar";
+  renderScore();
   setStatus("Reprodução interrompida");
 }
 
@@ -1876,37 +2047,80 @@ function togglePlay() {
   }
   ensureAudio();
   isPlaying = true;
-  playheadBeat = 0;
-  setStatus("Reproduzindo partitura...");
+  const btn = document.getElementById("btnPlayMain");
+  if (btn) btn.textContent = "⏸ Pausar";
+  setStatus("Reproduzindo com forma clássica e expressão...");
 
   const hasSolo = state.instruments.some(i => i.solo);
+  const measureSeq = buildFormalMeasureSequence();
+  const baseBpm = state.bpm || 104;
 
   const timeline = [];
-  state.instruments.forEach(inst => {
-    const active = hasSolo ? !!inst.solo : !inst.muted;
-    if (!active) return;
-    let cursor = 0;
-    inst.measures.forEach(m => {
-      let mCursor = cursor;
-      m.notes.forEach(n => {
-        const beats = getEffectiveNoteBeats(n);
-        if (!n.isRest) {
-          timeline.push({ startBeat: mCursor, beats, note: n, family: inst.family });
+  let globalBeatCursor = 0;
+
+  measureSeq.forEach((mIdx, stepOrder) => {
+    const refM = state.instruments[0]?.measures[mIdx];
+    const mBeats = refM?.beatsPerMeasure || 4;
+    const expr = refM?.expression || "";
+    const bpmMult = expr === "rit" ? 0.84 : (expr === "accel" ? 1.16 : 1.0);
+    const dynScale = expr === "cresc" ? 1.22 : (expr === "dim" ? 0.78 : 1.0);
+
+    state.instruments.forEach(inst => {
+      const active = hasSolo ? !!inst.solo : !inst.muted;
+      if (!active) return;
+      const m = inst.measures[mIdx];
+      if (!m) return;
+
+      let localBeat = 0;
+      for (let nIdx = 0; nIdx < m.notes.length; nIdx++) {
+        const n = m.notes[nIdx];
+        let beats = getEffectiveNoteBeats(n);
+        if (n.tie && m.notes[nIdx + 1] && !m.notes[nIdx + 1].isRest) {
+          beats += getEffectiveNoteBeats(m.notes[nIdx + 1]);
         }
-        mCursor += beats;
-      });
-      cursor += m.beatsPerMeasure;
+        const prevTied = nIdx > 0 && m.notes[nIdx - 1]?.tie && !m.notes[nIdx - 1]?.isRest;
+        if (!n.isRest && !prevTied) {
+          timeline.push({
+            startBeat: globalBeatCursor + localBeat,
+            beats,
+            note: n,
+            family: inst.family,
+            bpmMult,
+            dynScale,
+            mIdx
+          });
+        }
+        localBeat += getEffectiveNoteBeats(n);
+      }
     });
+
+    timeline.push({
+      markerOnly: true,
+      startBeat: globalBeatCursor,
+      mIdx,
+      bpmMult
+    });
+
+    globalBeatCursor += mBeats;
   });
 
-  const totalBeats = Math.max(4, ...state.instruments.map(i => i.measures.reduce((s, m) => s + m.beatsPerMeasure, 0)));
+  const totalBeats = Math.max(4, globalBeatCursor);
   const stepBeats = 0.25;
+  let playheadBeat = 0;
   let lastBeatFired = -999;
 
   function tick() {
     if (!isPlaying) return;
-    const secPerBeat = 60 / (state.bpm || 104);
+
+    const currentMarker = [...timeline].reverse().find(ev => ev.startBeat <= playheadBeat + 0.01);
+    const curMult = currentMarker?.bpmMult || 1.0;
+    const secPerBeat = 60 / (baseBpm * curMult);
     const stepMs = stepBeats * secPerBeat * 1000;
+
+    if (currentMarker && currentMarker.mIdx !== activePlayMeasureIdx) {
+      activePlayMeasureIdx = currentMarker.mIdx;
+      renderScore();
+    }
 
     if (state.metronome && Math.abs(playheadBeat - Math.round(playheadBeat)) < 0.01) {
       const beatNum = Math.round(playheadBeat);
@@ -1915,8 +2129,8 @@ function togglePlay() {
     }
 
     timeline.forEach(ev => {
-      if (ev.startBeat >= playheadBeat - 0.01 && ev.startBeat < playheadBeat + stepBeats - 0.01 && Math.abs(ev.startBeat - lastBeatFired) > 0.02) {
-        playNoteEvent(ev.note, ev.beats * secPerBeat, ev.family);
+      if (!ev.markerOnly && ev.startBeat >= playheadBeat - 0.01 && ev.startBeat < playheadBeat + stepBeats - 0.01 && Math.abs(ev.startBeat - lastBeatFired) > 0.02) {
+        playNoteEvent(ev.note, ev.beats * secPerBeat, ev.family, ev.dynScale);
       }
     });
     lastBeatFired = playheadBeat;
@@ -1956,16 +2170,16 @@ function noteToMusicXmlType(dur) {
   return map[dur] || "quarter";
 }
 
-function exportarMusicXML() {
-  const title = escapeXml(document.getElementById("scoreTitle").value || "Sem Título");
+function buildMusicXmlForInstruments(instList, workTitle, applyTransposition = false) {
+  const title = escapeXml(workTitle || "Sem Título");
   const bpm = parseInt(document.getElementById("bpmInput").value, 10) || 104;
   const { num, den } = parseTimeSig(state.timeSig);
-  const fifths = Number(state.keySig || 0);
   const divs = 96;
 
   let partsXml = "";
-  state.instruments.forEach((inst, idx) => {
+  instList.forEach((inst, idx) => {
     const pid = `P${idx + 1}`;
+    const fifths = applyTransposition ? getInstrumentKeySig(state.keySig, inst) : Number(state.keySig || 0);
     const clefSign = inst.clef === "bass" ? "F" : (inst.clef === "alto" || inst.clef === "tenor" ? "C" : "G");
     const clefLine = inst.clef === "bass" ? "4" : (inst.clef === "alto" ? "3" : (inst.clef === "tenor" ? "4" : "2"));
 
@@ -1999,8 +2213,9 @@ function exportarMusicXML() {
           notesXml += `<note><rest/><duration>${durTicks}</duration><type>${typeTag}</type>${dotsXml}${tupXml}${notXml}</note>`;
         } else {
           const pitches = getNotePitches(n);
-          pitches.forEach((midi, pIdx) => {
-            const pInfo = midiToMusicXmlPitch(midi, fifths, n.accidentalPref);
+          pitches.forEach((rawMidi, pIdx) => {
+            const outMidi = applyTransposition ? (rawMidi + (inst.transpose || 0)) : rawMidi;
+            const pInfo = midiToMusicXmlPitch(outMidi, fifths, n.accidentalPref);
             const chordTag = pIdx > 0 ? "<chord/>" : "";
             const alterTag = pInfo.alter ? `<alter>${pInfo.alter}</alter>` : "";
             notesXml += `<note>${chordTag}<pitch><step>${pInfo.step}</step>${alterTag}<octave>${pInfo.octave}</octave></pitch><duration>${durTicks}</duration><type>${typeTag}</type>${dotsXml}${tupXml}${notXml}</note>`;
@@ -2014,21 +2229,41 @@ function exportarMusicXML() {
     partsXml += `<part id="${pid}"><part-name>${escapeXml(inst.name)}</part-name>${measuresXml}</part>`;
   });
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
 <score-partwise version="3.1">
   <work><work-title>${title}</work-title></work>
-  <part-list>${state.instruments.map((inst, i) => `<score-part id="P${i + 1}"><part-name>${escapeXml(inst.name)}</part-name></score-part>`).join("")}</part-list>
+  <part-list>${instList.map((inst, i) => `<score-part id="P${i + 1}"><part-name>${escapeXml(inst.name)}</part-name></score-part>`).join("")}</part-list>
   ${partsXml}
 </score-partwise>`;
+}
 
-  const blob = new Blob([xml], { type: "application/vnd.recordare.musicxml+xml;charset=utf-8" });
+function downloadTextFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `${(title || "partitura").replace(/[^\w\-]+/g, "_")}.musicxml`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(a.href);
-  setStatus("MusicXML exportado");
+}
+
+function exportarMusicXML() {
+  const title = document.getElementById("scoreTitle").value || "Sem_Titulo";
+  const xml = buildMusicXmlForInstruments(state.instruments, title, false);
+  downloadTextFile(xml, `${title.replace(/[^\w\-]+/g, "_")}_Grade.musicxml`, "application/vnd.recordare.musicxml+xml;charset=utf-8");
+  setStatus("MusicXML da grade exportado");
+}
+
+function exportarPartesIndividuaisXML() {
+  const baseTitle = document.getElementById("scoreTitle").value || "Obra";
+  state.instruments.forEach((inst, idx) => {
+    const partTitle = `${baseTitle} - ${inst.name}`;
+    const xml = buildMusicXmlForInstruments([inst], partTitle, true);
+    setTimeout(() => {
+      downloadTextFile(xml, `${partTitle.replace(/[^\w\-]+/g, "_")}.musicxml`, "application/vnd.recordare.musicxml+xml;charset=utf-8");
+    }, idx * 220);
+  });
+  setStatus(`${state.instruments.length} parte(s) cavada(s) exportada(s) em MusicXML`);
 }
 
 function importarMusicXML(event) {
@@ -2481,13 +2716,18 @@ function novaComposicao() {
   renderScore();
 }
 
-function aplicarNotasTranscritas(notes, targetIdx) {
+function aplicarNotasTranscritas(notes, targetIdx, detectedBpm = null) {
   const inst = state.instruments[targetIdx] || state.instruments[0];
   if (!inst || !Array.isArray(notes) || !notes.length) {
     document.getElementById("transcStatus").textContent = "Nenhuma nota detectada no áudio.";
     return;
   }
   pushHistory();
+  if (detectedBpm && detectedBpm >= 45 && detectedBpm <= 210) {
+    state.bpm = detectedBpm;
+    document.getElementById("bpmInput").value = detectedBpm;
+  }
+
   const { beatsPerMeasure, den } = parseTimeSig(state.timeSig);
   const measures = [makeEmptyMeasure(1, beatsPerMeasure, den)];
   let curM = 0;
@@ -2495,9 +2735,12 @@ function aplicarNotasTranscritas(notes, targetIdx) {
 
   notes.forEach(n => {
     const durCode = n.duration || "q";
+    const pitches = Array.isArray(n.pitches) && n.pitches.length
+      ? n.pitches.map(p => Math.max(36, Math.min(96, p)))
+      : (n.isRest ? [] : [Math.max(36, Math.min(96, n.midi || 60))]);
     const item = {
-      midi: Math.max(36, Math.min(96, n.midi || 60)),
-      pitches: n.isRest ? [] : [Math.max(36, Math.min(96, n.midi || 60))],
+      midi: pitches.length ? pitches[pitches.length - 1] : 71,
+      pitches,
       duration: durCode,
       dots: n.dots || 0,
       isRest: !!n.isRest
@@ -2520,7 +2763,8 @@ function aplicarNotasTranscritas(notes, targetIdx) {
     analisarHarmonia();
   }
 
-  document.getElementById("transcStatus").textContent = `✓ ${notes.length} eventos transcritos em ${inst.name}!`;
+  const bpmInfo = detectedBpm ? ` (BPM detectado: ${detectedBpm})` : "";
+  document.getElementById("transcStatus").textContent = `✓ ${notes.length} eventos transcritos em ${inst.name}${bpmInfo}!`;
 }
 
 async function transcreverYoutube() {
@@ -2528,7 +2772,7 @@ async function transcreverYoutube() {
   const targetIdx = parseInt(document.getElementById("transcInstIndex").value, 10) || 0;
   const mode = document.getElementById("transcModo").value;
   if (!url) return alert("Cole a URL do YouTube.");
-  document.getElementById("transcStatus").textContent = "⏳ Baixando áudio do YouTube e analisando pitch...";
+  document.getElementById("transcStatus").textContent = "⏳ Baixando áudio do YouTube e analisando pitch/BPM...";
   try {
     const res = await fetch("/api/transcrever-youtube", {
       method: "POST",
@@ -2540,7 +2784,7 @@ async function transcreverYoutube() {
       document.getElementById("transcStatus").textContent = "❌ " + (data.error || "Erro na transcrição");
       return;
     }
-    aplicarNotasTranscritas(data.notes, targetIdx);
+    aplicarNotasTranscritas(data.notes, targetIdx, data.detected_bpm);
   } catch (err) {
     document.getElementById("transcStatus").textContent = "❌ Erro: " + err.message;
   }
@@ -2552,7 +2796,7 @@ async function transcreverArquivo() {
   const targetIdx = parseInt(document.getElementById("transcInstIndex").value, 10) || 0;
   const mode = document.getElementById("transcModo").value;
   if (!file) return alert("Selecione um arquivo de áudio.");
-  document.getElementById("transcStatus").textContent = "⏳ Processando áudio e extraindo notas...";
+  document.getElementById("transcStatus").textContent = "⏳ Processando áudio e extraindo notas/BPM...";
   const fd = new FormData();
   fd.append("audio", file);
   fd.append("mode", mode);
@@ -2563,7 +2807,7 @@ async function transcreverArquivo() {
       document.getElementById("transcStatus").textContent = "❌ " + (data.error || "Erro na transcrição");
       return;
     }
-    aplicarNotasTranscritas(data.notes, targetIdx);
+    aplicarNotasTranscritas(data.notes, targetIdx, data.detected_bpm);
   } catch (err) {
     document.getElementById("transcStatus").textContent = "❌ Erro: " + err.message;
   }
@@ -2599,7 +2843,7 @@ async function alternarGravacao() {
       document.getElementById("transcStatus").textContent = "⏳ Transcrevendo gravação do microfone...";
       const res = await fetch("/api/transcrever-audio", { method: "POST", body: fd });
       const data = await res.json();
-      if (data.ok) aplicNotasTranscritas(data.notes, targetIdx);
+      if (data.ok) aplicarNotasTranscritas(data.notes, targetIdx, data.detected_bpm);
       else document.getElementById("transcStatus").textContent = "❌ " + (data.error || "Falha ao transcrever");
     };
     mediaRecorder.start();
@@ -2612,6 +2856,26 @@ async function alternarGravacao() {
 
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+  if (e.code === "Space") {
+    e.preventDefault();
+    togglePlay();
+    return;
+  }
+  if (e.key === "ArrowUp") {
+    e.preventDefault();
+    moverTomSelecionado(1);
+    return;
+  }
+  if (e.key === "ArrowDown") {
+    e.preventDefault();
+    moverTomSelecionado(-1);
+    return;
+  }
+  if (e.key === "Delete" || e.key === "Backspace") {
+    e.preventDefault();
+    removerUltimaNota();
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
     e.preventDefault();
     if (e.shiftKey) redoAction(); else undoAction();

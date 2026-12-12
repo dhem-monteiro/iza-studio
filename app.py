@@ -52,11 +52,6 @@ class PartituraPayload(BaseModel):
     dados: Optional[Dict[str, Any]] = None
 
 
-class YoutubePayload(BaseModel):
-    url: str
-    mode: Optional[str] = "mix"
-
-
 @app.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
     return {"status": "ok"}
@@ -162,13 +157,76 @@ def _duracao_por_segundos(sec: float):
     return "16", 0
 
 
+def _detectar_bpm(y: np.ndarray, sr: int) -> int:
+    try:
+        tempo, _ = librosa.beat.beat_track(y=y, sr=sr)
+        val = float(np.asarray(tempo).reshape(-1)[0])
+        if 45 <= val <= 210:
+            return int(round(val))
+    except Exception:
+        pass
+    return 104
+
+
+def _extrair_acordes_polifonicos(signal: np.ndarray, sr: int):
+    hop = 2048
+    pitches, mags = librosa.piptrack(y=signal, sr=sr, hop_length=hop, fmin=110.0, fmax=1760.0)
+    times = librosa.frames_to_time(np.arange(pitches.shape[1]), sr=sr, hop_length=hop)
+    step_sec = float(times[1] - times[0]) if len(times) > 1 else 0.1
+
+    notes = []
+    for idx in range(pitches.shape[1]):
+        col_mags = mags[:, idx]
+        col_pitches = pitches[:, idx]
+        max_mag = float(np.max(col_mags)) if len(col_mags) else 0.0
+        if max_mag <= 0:
+            continue
+        strong = np.where(col_mags >= max_mag * 0.45)[0]
+        midi_set = set()
+        for row_i in strong:
+            freq = float(col_pitches[row_i])
+            if 110.0 <= freq <= 1760.0:
+                m = int(round(float(librosa.hz_to_midi(freq))))
+                if 40 <= m <= 92:
+                    midi_set.add(m)
+        dur_code, dots = _duracao_por_segundos(max(0.25, step_sec * 4))
+        if not midi_set:
+            notes.append({"midi": 71, "pitches": [], "duration": dur_code, "dots": dots, "isRest": True})
+        else:
+            ordered = sorted(midi_set)[:4]
+            notes.append({
+                "midi": ordered[-1],
+                "pitches": ordered,
+                "duration": dur_code,
+                "dots": dots,
+                "isRest": False,
+            })
+
+    compact = []
+    for item in notes:
+        if compact and compact[-1]["isRest"] == item["isRest"] and compact[-1].get("pitches") == item.get("pitches"):
+            if compact[-1]["duration"] == "16":
+                compact[-1]["duration"] = "8"
+            elif compact[-1]["duration"] == "8":
+                compact[-1]["duration"] = "q"
+            continue
+        compact.append(item)
+
+    return compact[:110]
+
+
 def _transcrever_arquivo_audio(audio_path: str, mode: str = "mix"):
     sr = 22050
     y, _ = librosa.load(audio_path, sr=sr, mono=True)
     if y is None or len(y) < sr * 0.25:
-        return []
+        return [], 104
 
+    detected_bpm = _detectar_bpm(y, sr)
     y_harmonic, _ = librosa.effects.hpss(y)
+
+    if mode == "poly":
+        return _extrair_acordes_polifonicos(y_harmonic, sr), detected_bpm
+
     signal = y_harmonic if mode == "mix" else y
 
     if mode == "mix":
@@ -198,7 +256,7 @@ def _transcrever_arquivo_audio(audio_path: str, mode: str = "mix"):
             raw_frames.append((float(t), None))
 
     if not raw_frames:
-        return []
+        return [], detected_bpm
 
     grouped = []
     cur_midi = raw_frames[0][1]
@@ -226,6 +284,7 @@ def _transcrever_arquivo_audio(audio_path: str, mode: str = "mix"):
         if midi is None:
             notes.append({
                 "midi": 71,
+                "pitches": [],
                 "duration": dur_code,
                 "dots": dots,
                 "isRest": True,
@@ -233,12 +292,13 @@ def _transcrever_arquivo_audio(audio_path: str, mode: str = "mix"):
         else:
             notes.append({
                 "midi": midi,
+                "pitches": [midi],
                 "duration": dur_code,
                 "dots": dots,
                 "isRest": False,
             })
 
-    return notes[:120]
+    return notes[:120], detected_bpm
 
 
 @app.post("/api/transcrever-audio")
@@ -261,8 +321,8 @@ async def transcrever_audio(audio: UploadFile = File(...), mode: str = Form("mix
             stderr=subprocess.DEVNULL,
         )
 
-        notes = _transcrever_arquivo_audio(wav_path, mode=mode_clean)
-        return {"ok": True, "notes": notes}
+        notes, detected_bpm = _transcrever_arquivo_audio(wav_path, mode=mode_clean)
+        return {"ok": True, "notes": notes, "detected_bpm": detected_bpm}
     except subprocess.CalledProcessError:
         return {"error": "Falha ao converter o áudio com ffmpeg."}
     except Exception as e:
@@ -274,8 +334,8 @@ async def transcrever_audio(audio: UploadFile = File(...), mode: str = Form("mix
 @app.post("/api/transcrever-youtube")
 async def transcrever_youtube(request: Request):
     body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
-    url = (body.get("url") or "").strip()
-    mode = (body.get("mode") or "mix").strip().lower()
+    url = str(body.get("url") or "").strip()
+    mode = str(body.get("mode") or "mix").strip().lower()
 
     if not url:
         return {"error": "URL do YouTube não informada."}
@@ -308,8 +368,8 @@ async def transcrever_youtube(request: Request):
         if not wav_files:
             return {"error": "Não foi possível extrair áudio do vídeo."}
 
-        notes = _transcrever_arquivo_audio(wav_files[0], mode=mode)
-        return {"ok": True, "notes": notes}
+        notes, detected_bpm = _transcrever_arquivo_audio(wav_files[0], mode=mode)
+        return {"ok": True, "notes": notes, "detected_bpm": detected_bpm}
     except subprocess.CalledProcessError:
         return {"error": "Falha ao baixar o áudio do YouTube (verifique yt-dlp e ffmpeg)."}
     except Exception as e:
