@@ -22,6 +22,54 @@ app = FastAPI(title="Iza — Estúdio Orquestral")
 if os.path.isdir(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+ORCHESTRAL_TEMPLATES = {
+    "sax_quartet": {
+        "label": "Quarteto de Saxofones (SATB)",
+        "timeSig": "4/4",
+        "bpm": 108,
+        "instruments": [
+            {"name": "Saxofone Soprano (Si♭)", "clef": "treble", "transpose": 2, "family": "reed"},
+            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed"},
+            {"name": "Saxofone Tenor (Si♭)", "clef": "treble", "transpose": 14, "family": "reed"},
+            {"name": "Saxofone Barítono (Mi♭)", "clef": "treble", "transpose": 21, "family": "reed"},
+        ],
+    },
+    "chamber_strings": {
+        "label": "Quarteto de Cordas / Câmara",
+        "timeSig": "4/4",
+        "bpm": 96,
+        "instruments": [
+            {"name": "Violino I", "clef": "treble", "transpose": 0, "family": "strings"},
+            {"name": "Violino II", "clef": "treble", "transpose": 0, "family": "strings"},
+            {"name": "Viola", "clef": "alto", "transpose": 0, "family": "strings"},
+            {"name": "Violoncelo", "clef": "bass", "transpose": 0, "family": "strings"},
+        ],
+    },
+    "symphonic_winds": {
+        "label": "Banda Sinfônica (Madeiras & Metais)",
+        "timeSig": "4/4",
+        "bpm": 116,
+        "instruments": [
+            {"name": "Flauta Transversal", "clef": "treble", "transpose": 0, "family": "woodwind"},
+            {"name": "Clarinete (Si♭)", "clef": "treble", "transpose": 2, "family": "reed"},
+            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed"},
+            {"name": "Trompete (Si♭)", "clef": "treble", "transpose": 2, "family": "brass"},
+            {"name": "Trompa (Fá)", "clef": "treble", "transpose": 7, "family": "brass"},
+            {"name": "Trombone", "clef": "bass", "transpose": 0, "family": "brass"},
+        ],
+    },
+    "brazilian_combo": {
+        "label": "Combo Brasileiro / Choro & Jazz",
+        "timeSig": "2/4",
+        "bpm": 92,
+        "instruments": [
+            {"name": "Flauta Transversal", "clef": "treble", "transpose": 0, "family": "woodwind"},
+            {"name": "Saxofone Alto (Mi♭)", "clef": "treble", "transpose": 9, "family": "reed"},
+            {"name": "Piano / Teclado", "clef": "treble", "transpose": 0, "family": "piano"},
+        ],
+    },
+}
+
 
 def init_db() -> None:
     conn = sqlite3.connect(DB_PATH)
@@ -63,6 +111,11 @@ def index():
     if not os.path.exists(index_file):
         raise HTTPException(status_code=404, detail="Arquivo static/index.html não encontrado.")
     return FileResponse(index_file, media_type="text/html; charset=utf-8")
+
+
+@app.get("/api/templates")
+def listar_templates():
+    return ORCHESTRAL_TEMPLATES
 
 
 @app.get("/api/partituras")
