@@ -7,7 +7,7 @@ import tempfile
 from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 import librosa
 import numpy as np
@@ -73,20 +73,22 @@ ORCHESTRAL_TEMPLATES = {
 
 def init_db() -> None:
     conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS partituras (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            titulo TEXT NOT NULL,
-            compositor TEXT DEFAULT 'Maiza Dos Santos Leão',
-            bpm INTEGER DEFAULT 104,
-            dados_json TEXT NOT NULL,
-            criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    conn.commit()
-    conn.close()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS partituras (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                titulo TEXT NOT NULL,
+                compositor TEXT DEFAULT 'Maiza Dos Santos Leão',
+                bpm INTEGER DEFAULT 104,
+                dados_json TEXT NOT NULL,
+                criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.commit()
+    finally:
+        conn.close()
 
 
 init_db()
@@ -101,16 +103,25 @@ class PartituraPayload(BaseModel):
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])
-def health_check():
+def health_check(request: Request):
+    if request.method == "HEAD":
+        return Response(status_code=200)
     return {"status": "ok"}
 
 
-@app.get("/")
-def index():
+@app.api_route("/", methods=["GET", "HEAD"])
+def index(request: Request):
+    if request.method == "HEAD":
+        return Response(status_code=200)
     index_file = os.path.join(STATIC_DIR, "index.html")
     if not os.path.exists(index_file):
         raise HTTPException(status_code=404, detail="Arquivo static/index.html não encontrado.")
     return FileResponse(index_file, media_type="text/html; charset=utf-8")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)
 
 
 @app.get("/api/templates")
@@ -121,24 +132,31 @@ def listar_templates():
 @app.get("/api/partituras")
 def listar_partituras():
     conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cur = conn.cursor()
-    cur.execute(
-        "SELECT id, titulo, compositor, bpm, atualizado_em FROM partituras ORDER BY atualizado_em DESC, id DESC"
-    )
-    rows = [dict(r) for r in cur.fetchall()]
-    conn.close()
-    return rows
+    try:
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT id, titulo, compositor, bpm, atualizado_em FROM partituras ORDER BY atualizado_em DESC, id DESC"
+        )
+        return [dict(r) for r in cur.fetchall()]
+    finally:
+        conn.close()
 
 
 @app.get("/api/partituras/{pid}")
 def obter_partitura(pid: int):
     conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cur = conn.cursor()
-    cur.execute("SELECT id, titulo, compositor, bpm, dados_json FROM partituras WHERE id = ?", (pid,))
-    row = cur.fetchone()
-    conn.close()
+    try:
+        conn.row_factory = sqlite3.Row
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT id, titulo, compositor, bpm, dados_json FROM partituras WHERE id = ?",
+            (pid,),
+        )
+        row = cur.fetchone()
+    finally:
+        conn.close()
+
     if not row:
         raise HTTPException(status_code=404, detail="Partitura não encontrada")
     return {
@@ -157,47 +175,49 @@ def salvar_partitura(body: PartituraPayload):
     compositor = (body.compositor or "Maiza Dos Santos Leão").strip()
     bpm = int(body.bpm or 104)
     dados = body.dados or {}
-
     dados_str = json.dumps(dados, ensure_ascii=False)
+
     conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
+    try:
+        cur = conn.cursor()
+        if pid:
+            cur.execute("SELECT id FROM partituras WHERE id = ?", (pid,))
+            if cur.fetchone():
+                cur.execute(
+                    """
+                    UPDATE partituras
+                    SET titulo = ?, compositor = ?, bpm = ?, dados_json = ?, atualizado_em = CURRENT_TIMESTAMP
+                    WHERE id = ?
+                    """,
+                    (titulo, compositor, bpm, dados_str, pid),
+                )
+                conn.commit()
+                return {"ok": True, "id": pid}
 
-    if pid:
-        cur.execute("SELECT id FROM partituras WHERE id = ?", (pid,))
-        if cur.fetchone():
-            cur.execute(
-                """
-                UPDATE partituras
-                SET titulo = ?, compositor = ?, bpm = ?, dados_json = ?, atualizado_em = CURRENT_TIMESTAMP
-                WHERE id = ?
-                """,
-                (titulo, compositor, bpm, dados_str, pid),
-            )
-            conn.commit()
-            conn.close()
-            return {"ok": True, "id": pid}
-
-    cur.execute(
-        """
-        INSERT INTO partituras (titulo, compositor, bpm, dados_json)
-        VALUES (?, ?, ?, ?)
-        """,
-        (titulo, compositor, bpm, dados_str),
-    )
-    new_id = cur.lastrowid
-    conn.commit()
-    conn.close()
-    return {"ok": True, "id": new_id}
+        cur.execute(
+            """
+            INSERT INTO partituras (titulo, compositor, bpm, dados_json)
+            VALUES (?, ?, ?, ?)
+            """,
+            (titulo, compositor, bpm, dados_str),
+        )
+        new_id = cur.lastrowid
+        conn.commit()
+        return {"ok": True, "id": new_id}
+    finally:
+        conn.close()
 
 
 @app.delete("/api/partituras/{pid}")
 def excluir_partitura(pid: int):
     conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-    cur.execute("DELETE FROM partituras WHERE id = ?", (pid,))
-    conn.commit()
-    conn.close()
-    return {"ok": True}
+    try:
+        cur = conn.cursor()
+        cur.execute("DELETE FROM partituras WHERE id = ?", (pid,))
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
 
 
 def _duracao_por_segundos(sec: float):
@@ -386,7 +406,12 @@ async def transcrever_audio(audio: UploadFile = File(...), mode: str = Form("mix
 
 @app.post("/api/transcrever-youtube")
 async def transcrever_youtube(request: Request):
-    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    content_type = request.headers.get("content-type", "").lower()
+    try:
+        body = await request.json() if "application/json" in content_type else {}
+    except Exception:
+        body = {}
+
     url = str(body.get("url") or "").strip()
     mode = str(body.get("mode") or "mix").strip().lower()
 
