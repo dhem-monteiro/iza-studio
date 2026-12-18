@@ -1,8 +1,11 @@
+import importlib.util
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 from typing import Any, Dict, Optional
 
@@ -100,6 +103,78 @@ class PartituraPayload(BaseModel):
     compositor: Optional[str] = "Maiza Dos Santos Leão"
     bpm: Optional[int] = 104
     dados: Optional[Dict[str, Any]] = None
+
+
+def _get_ffmpeg_exe() -> Optional[str]:
+    try:
+        import imageio_ffmpeg
+
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and os.path.exists(exe):
+            return exe
+    except Exception:
+        pass
+    return shutil.which("ffmpeg")
+
+
+def _build_ytdlp_cmd():
+    if importlib.util.find_spec("yt_dlp") is not None:
+        return [sys.executable, "-m", "yt_dlp"]
+    found = shutil.which("yt-dlp")
+    if found:
+        return [found]
+    return None
+
+
+def _resumir_erro_cli(output: str, limite: int = 220) -> str:
+    linhas = [ln.strip() for ln in (output or "").splitlines() if ln.strip()]
+    if not linhas:
+        return "sem detalhes retornados."
+    for ln in reversed(linhas):
+        if "error" in ln.lower() or "erro" in ln.lower():
+            return ln[:limite]
+    return linhas[-1][:limite]
+
+
+def _interpretar_erro_ytdlp(output: str) -> str:
+    low = (output or "").lower()
+    if "sign in to confirm" in low or "not a bot" in low or "cookies" in low:
+        return (
+            "O YouTube bloqueou o IP do servidor (verificação anti-bot). "
+            "Baixe o áudio (MP3/M4A/WAV) e envie pelo campo 'Arquivo de Áudio'."
+        )
+    if "private video" in low or "video unavailable" in low:
+        return "Vídeo indisponível ou privado no YouTube."
+    if "age" in low and "sign in" in low:
+        return "Vídeo com restrição de idade no YouTube. Use o envio em 'Arquivo de Áudio'."
+    return f"Falha ao baixar do YouTube: {_resumir_erro_cli(output)}"
+
+
+def _converter_para_wav(input_path: str, wav_path: str) -> Optional[str]:
+    ffmpeg_exe = _get_ffmpeg_exe()
+    if not ffmpeg_exe:
+        return (
+            "ffmpeg não encontrado no servidor. "
+            "Adicione 'imageio-ffmpeg' ao requirements.txt e faça novo deploy."
+        )
+    try:
+        res = subprocess.run(
+            [ffmpeg_exe, "-y", "-i", input_path, "-ar", "22050", "-ac", "1", wav_path],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+        )
+    except subprocess.TimeoutExpired:
+        return "Tempo esgotado ao converter o áudio com ffmpeg."
+    except FileNotFoundError:
+        return "Executável do ffmpeg não encontrado no servidor."
+
+    if res.returncode != 0 or not os.path.exists(wav_path):
+        detalhe = _resumir_erro_cli((res.stderr or "") + "\n" + (res.stdout or ""))
+        return f"Falha ao converter o áudio com ffmpeg: {detalhe}"
+    return None
 
 
 @app.api_route("/health", methods=["GET", "HEAD"])
@@ -380,24 +455,20 @@ async def transcrever_audio(audio: UploadFile = File(...), mode: str = Form("mix
     tmp_dir = tempfile.mkdtemp(prefix="iza_audio_")
 
     try:
-        ext = os.path.splitext(audio.filename or "audio.wav")[1] or ".wav"
+        raw_ext = os.path.splitext(audio.filename or "audio.wav")[1].lower()
+        ext = raw_ext if re.fullmatch(r"\.[a-z0-9]{1,8}", raw_ext) else ".wav"
         in_path = os.path.join(tmp_dir, f"input{ext}")
         content = await audio.read()
         with open(in_path, "wb") as f:
             f.write(content)
 
         wav_path = os.path.join(tmp_dir, "converted.wav")
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", in_path, "-ar", "22050", "-ac", "1", wav_path],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        erro_conv = _converter_para_wav(in_path, wav_path)
+        if erro_conv:
+            return {"error": erro_conv}
 
         notes, detected_bpm = _transcrever_arquivo_audio(wav_path, mode=mode_clean)
         return {"ok": True, "notes": notes, "detected_bpm": detected_bpm}
-    except subprocess.CalledProcessError:
-        return {"error": "Falha ao converter o áudio com ffmpeg."}
     except Exception as e:
         return {"error": str(e)}
     finally:
@@ -415,41 +486,77 @@ async def transcrever_youtube(request: Request):
     url = str(body.get("url") or "").strip()
     mode = str(body.get("mode") or "mix").strip().lower()
 
-    if not url:
-        return {"error": "URL do YouTube não informada."}
+    if not url or not (url.startswith("http://") or url.startswith("https://")):
+        return {"error": "Informe uma URL válida do YouTube começando com https://."}
+
+    ytdlp_cmd = _build_ytdlp_cmd()
+    if not ytdlp_cmd:
+        return {
+            "error": (
+                "yt-dlp não encontrado no servidor. "
+                "Adicione 'yt-dlp' ao requirements.txt e faça novo deploy."
+            )
+        }
 
     tmp_dir = tempfile.mkdtemp(prefix="iza_yt_")
     try:
-        out_template = os.path.join(tmp_dir, "yt_audio.%(ext)s")
-        subprocess.run(
-            [
-                "yt-dlp",
-                "-x",
-                "--audio-format",
-                "wav",
-                "--postprocessor-args",
-                "ffmpeg:-ar 22050 -ac 1",
+        out_template = os.path.join(tmp_dir, "yt_raw.%(ext)s")
+        tentativas = [
+            [],
+            ["--extractor-args", "youtube:player_client=android,web"],
+        ]
+
+        ultimo_erro = ""
+        baixou = False
+
+        for extra_args in tentativas:
+            cmd = ytdlp_cmd + [
+                "-f",
+                "bestaudio/best",
+                "--no-playlist",
+                "--no-warnings",
+                *extra_args,
                 "-o",
                 out_template,
+                "--",
                 url,
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+            ]
+            try:
+                res = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=120,
+                )
+            except subprocess.TimeoutExpired:
+                ultimo_erro = "Tempo esgotado ao baixar o áudio do YouTube."
+                continue
 
-        wav_files = [
+            if res.returncode == 0:
+                baixou = True
+                break
+            ultimo_erro = (res.stderr or "") + "\n" + (res.stdout or "")
+
+        if not baixou:
+            return {"error": _interpretar_erro_ytdlp(ultimo_erro)}
+
+        raw_files = [
             os.path.join(tmp_dir, f)
             for f in os.listdir(tmp_dir)
-            if f.lower().endswith(".wav")
+            if f.startswith("yt_raw.") and not f.endswith((".part", ".ytdl", ".temp"))
         ]
-        if not wav_files:
-            return {"error": "Não foi possível extrair áudio do vídeo."}
+        if not raw_files:
+            return {"error": "O yt-dlp finalizou sem salvar o arquivo de áudio."}
 
-        notes, detected_bpm = _transcrever_arquivo_audio(wav_files[0], mode=mode)
+        wav_path = os.path.join(tmp_dir, "converted.wav")
+        erro_conv = _converter_para_wav(raw_files[0], wav_path)
+        if erro_conv:
+            return {"error": erro_conv}
+
+        notes, detected_bpm = _transcrever_arquivo_audio(wav_path, mode=mode)
         return {"ok": True, "notes": notes, "detected_bpm": detected_bpm}
-    except subprocess.CalledProcessError:
-        return {"error": "Falha ao baixar o áudio do YouTube (verifique yt-dlp e ffmpeg)."}
     except Exception as e:
         return {"error": str(e)}
     finally:
