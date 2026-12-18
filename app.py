@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 import json
 import os
@@ -7,7 +8,9 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-from typing import Any, Dict, Optional
+import time
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlparse
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response
@@ -19,6 +22,14 @@ from pydantic import BaseModel
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 DB_PATH = os.path.join(BASE_DIR, "iza_partituras.db")
+
+ALLOWED_YT_HOSTS = {
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtu.be",
+}
 
 app = FastAPI(title="Iza — Estúdio Orquestral")
 
@@ -117,7 +128,7 @@ def _get_ffmpeg_exe() -> Optional[str]:
     return shutil.which("ffmpeg")
 
 
-def _build_ytdlp_cmd():
+def _build_ytdlp_cmd() -> Optional[List[str]]:
     if importlib.util.find_spec("yt_dlp") is not None:
         return [sys.executable, "-m", "yt_dlp"]
     found = shutil.which("yt-dlp")
@@ -126,7 +137,147 @@ def _build_ytdlp_cmd():
     return None
 
 
-def _resumir_erro_cli(output: str, limite: int = 220) -> str:
+def _get_ytdlp_version(ytdlp_cmd: Optional[List[str]]) -> Optional[str]:
+    try:
+        import yt_dlp
+
+        return getattr(yt_dlp.version, "__version__", None)
+    except Exception:
+        pass
+    if not ytdlp_cmd:
+        return None
+    try:
+        res = subprocess.run(
+            ytdlp_cmd + ["--version"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
+        )
+        if res.returncode == 0:
+            return (res.stdout or "").strip() or None
+    except Exception:
+        pass
+    return None
+
+
+def _get_proxy_url() -> Optional[str]:
+    val = os.environ.get("YT_DLP_PROXY", "").strip()
+    return val or None
+
+
+def _normalizar_url_youtube(url: str) -> Tuple[Optional[str], Optional[str]]:
+    raw = (url or "").strip()
+    if not raw:
+        return None, "Informe uma URL do YouTube."
+
+    parsed = urlparse(raw)
+    if parsed.scheme not in ("http", "https"):
+        return None, "Informe uma URL válida começando com https://."
+
+    host = (parsed.hostname or "").lower()
+    if host not in ALLOWED_YT_HOSTS:
+        return None, "Informe um link válido do YouTube (youtube.com ou youtu.be)."
+
+    video_id = ""
+    path_parts = [p for p in parsed.path.split("/") if p]
+
+    if host == "youtu.be" and path_parts:
+        video_id = path_parts[0]
+    elif path_parts and path_parts[0] == "watch":
+        qs = parse_qs(parsed.query)
+        video_id = (qs.get("v") or [""])[0]
+    elif len(path_parts) >= 2 and path_parts[0] in ("shorts", "live", "embed"):
+        video_id = path_parts[1]
+    else:
+        qs = parse_qs(parsed.query)
+        video_id = (qs.get("v") or [""])[0]
+
+    video_id = video_id.strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
+        return None, "Não foi possível identificar o ID do vídeo nesse link do YouTube."
+
+    return f"https://www.youtube.com/watch?v={video_id}", None
+
+
+def _formatar_cookies_netscape(conteudo: str, origem: str) -> Tuple[Optional[str], Optional[str]]:
+    texto = (conteudo or "").lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not texto:
+        return None, f"O cookies.txt ({origem}) está vazio."
+
+    if texto.startswith("[") or texto.startswith("{"):
+        return (
+            None,
+            f"O cookies.txt ({origem}) está em JSON. Exporte no formato Netscape (# Netscape HTTP Cookie File).",
+        )
+
+    if "\t" not in texto or "youtube" not in texto.lower():
+        return (
+            None,
+            f"O cookies.txt ({origem}) não parece conter cookies do YouTube no formato Netscape válido.",
+        )
+
+    if not texto.startswith("# Netscape HTTP Cookie File"):
+        texto = "# Netscape HTTP Cookie File\n" + texto
+
+    return texto + "\n", None
+
+
+def _preparar_cookies_temporarios(tmp_dir: str) -> Tuple[Optional[str], Optional[str], Optional[str]]:
+    env_raw = os.environ.get("YOUTUBE_COOKIES", "").strip()
+    if env_raw:
+        candidato = env_raw.replace("\\n", "\n")
+        if "\t" not in candidato:
+            try:
+                decodificado = base64.b64decode(env_raw).decode("utf-8", errors="replace")
+                if "\t" in decodificado:
+                    candidato = decodificado
+            except Exception:
+                pass
+        formatado, erro = _formatar_cookies_netscape(candidato, "env:YOUTUBE_COOKIES")
+        if erro:
+            return None, "env:YOUTUBE_COOKIES", erro
+        dest = os.path.join(tmp_dir, "cookies.txt")
+        with open(dest, "w", encoding="utf-8", newline="\n") as f:
+            f.write(formatado)
+        return dest, "env:YOUTUBE_COOKIES", None
+
+    fontes: List[Tuple[str, str]] = []
+    env_file = os.environ.get("YOUTUBE_COOKIES_FILE", "").strip()
+    if env_file:
+        fontes.append((env_file, "env:YOUTUBE_COOKIES_FILE"))
+    fontes.append(("/etc/secrets/cookies.txt", "render_secret (/etc/secrets/cookies.txt)"))
+    fontes.append((os.path.join(BASE_DIR, "cookies.txt"), "arquivo_local (cookies.txt)"))
+
+    for caminho, label in fontes:
+        if os.path.isfile(caminho) and os.path.getsize(caminho) > 0:
+            try:
+                with open(caminho, "r", encoding="utf-8", errors="replace") as f:
+                    bruto = f.read()
+            except Exception as e:
+                return None, label, f"Não foi possível ler os cookies em {label}: {e}"
+            formatado, erro = _formatar_cookies_netscape(bruto, label)
+            if erro:
+                return None, label, erro
+            dest = os.path.join(tmp_dir, "cookies.txt")
+            with open(dest, "w", encoding="utf-8", newline="\n") as f:
+                f.write(formatado)
+            return dest, label, None
+
+    return None, None, None
+
+
+def _limpar_arquivos_parciais(tmp_dir: str) -> None:
+    for nome in os.listdir(tmp_dir):
+        if nome.startswith("yt_raw."):
+            try:
+                os.remove(os.path.join(tmp_dir, nome))
+            except OSError:
+                pass
+
+
+def _resumir_erro_cli(output: str, limite: int = 240) -> str:
     linhas = [ln.strip() for ln in (output or "").splitlines() if ln.strip()]
     if not linhas:
         return "sem detalhes retornados."
@@ -136,17 +287,24 @@ def _resumir_erro_cli(output: str, limite: int = 220) -> str:
     return linhas[-1][:limite]
 
 
-def _interpretar_erro_ytdlp(output: str) -> str:
+def _interpretar_erro_ytdlp(output: str, usou_cookies: bool) -> str:
     low = (output or "").lower()
     if "sign in to confirm" in low or "not a bot" in low or "cookies" in low:
+        if usou_cookies:
+            return (
+                "Os cookies configurados não passaram pela verificação do YouTube "
+                "(provavelmente expiraram). Exporte um novo cookies.txt em janela anônima "
+                "(formato Netscape) e atualize o Secret File no Render."
+            )
         return (
-            "O YouTube bloqueou o IP do servidor (verificação anti-bot). "
-            "Baixe o áudio (MP3/M4A/WAV) e envie pelo campo 'Arquivo de Áudio'."
+            "O YouTube bloqueou o IP do servidor (verificação anti-bot) e nenhum "
+            "cookies.txt está configurado no Render. Adicione cookies.txt nos Secret Files "
+            "do Render (ou envie o áudio pelo campo 'Arquivo de Áudio')."
         )
-    if "private video" in low or "video unavailable" in low:
-        return "Vídeo indisponível ou privado no YouTube."
+    if "private video" in low or "video unavailable" in low or "has been removed" in low:
+        return "Vídeo indisponível, removido ou privado no YouTube."
     if "age" in low and "sign in" in low:
-        return "Vídeo com restrição de idade no YouTube. Use o envio em 'Arquivo de Áudio'."
+        return "Vídeo com restrição de idade no YouTube. Atualize o cookies.txt ou use 'Arquivo de Áudio'."
     return f"Falha ao baixar do YouTube: {_resumir_erro_cli(output)}"
 
 
@@ -197,6 +355,29 @@ def index(request: Request):
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     return Response(status_code=204)
+
+
+@app.get("/api/youtube-status")
+def youtube_status():
+    ytdlp_cmd = _build_ytdlp_cmd()
+    ffmpeg_exe = _get_ffmpeg_exe()
+    tmp_dir = tempfile.mkdtemp(prefix="iza_chk_")
+    try:
+        cookies_path, origem, erro_cookies = _preparar_cookies_temporarios(tmp_dir)
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    return {
+        "ok": True,
+        "yt_dlp_disponivel": bool(ytdlp_cmd),
+        "yt_dlp_versao": _get_ytdlp_version(ytdlp_cmd),
+        "ffmpeg_disponivel": bool(ffmpeg_exe),
+        "cookies_configurados": bool(origem),
+        "cookies_origem": origem,
+        "cookies_formato_valido": (cookies_path is not None) if origem else None,
+        "cookies_aviso": erro_cookies,
+        "proxy_configurado": bool(_get_proxy_url()),
+    }
 
 
 @app.get("/api/templates")
@@ -483,11 +664,12 @@ async def transcrever_youtube(request: Request):
     except Exception:
         body = {}
 
-    url = str(body.get("url") or "").strip()
+    url_bruta = str(body.get("url") or "").strip()
     mode = str(body.get("mode") or "mix").strip().lower()
 
-    if not url or not (url.startswith("http://") or url.startswith("https://")):
-        return {"error": "Informe uma URL válida do YouTube começando com https://."}
+    url, erro_url = _normalizar_url_youtube(url_bruta)
+    if erro_url or not url:
+        return {"error": erro_url or "URL do YouTube inválida."}
 
     ytdlp_cmd = _build_ytdlp_cmd()
     if not ytdlp_cmd:
@@ -500,27 +682,59 @@ async def transcrever_youtube(request: Request):
 
     tmp_dir = tempfile.mkdtemp(prefix="iza_yt_")
     try:
+        cookies_path, _, erro_cookies = _preparar_cookies_temporarios(tmp_dir)
+        if erro_cookies:
+            return {"error": erro_cookies}
+
+        proxy_url = _get_proxy_url()
         out_template = os.path.join(tmp_dir, "yt_raw.%(ext)s")
-        tentativas = [
-            [],
-            ["--extractor-args", "youtube:player_client=android,web"],
+
+        if cookies_path:
+            tentativas = [
+                [],
+                ["--extractor-args", "youtube:player_client=mweb,web"],
+                ["--extractor-args", "youtube:player_client=tv,web"],
+                ["--extractor-args", "youtube:player_client=web_safari"],
+            ]
+        else:
+            tentativas = [
+                [],
+                ["--extractor-args", "youtube:player_client=tv"],
+                ["--extractor-args", "youtube:player_client=android_vr"],
+                ["--extractor-args", "youtube:player_client=ios"],
+                ["--extractor-args", "youtube:player_client=mweb"],
+                ["--extractor-args", "youtube:player_client=android,web"],
+            ]
+
+        base_args = [
+            "-f",
+            "bestaudio/best",
+            "--no-playlist",
+            "--no-warnings",
+            "--no-cache-dir",
+            "--socket-timeout",
+            "20",
+            "--retries",
+            "2",
+            "--extractor-retries",
+            "1",
         ]
+        if cookies_path:
+            base_args.extend(["--cookies", cookies_path])
+        if proxy_url:
+            base_args.extend(["--proxy", proxy_url])
 
         ultimo_erro = ""
         baixou = False
+        inicio = time.monotonic()
 
-        for extra_args in tentativas:
-            cmd = ytdlp_cmd + [
-                "-f",
-                "bestaudio/best",
-                "--no-playlist",
-                "--no-warnings",
-                *extra_args,
-                "-o",
-                out_template,
-                "--",
-                url,
-            ]
+        for idx, extra_args in enumerate(tentativas):
+            if idx > 0 and (time.monotonic() - inicio) > 70:
+                break
+
+            _limpar_arquivos_parciais(tmp_dir)
+            cmd = ytdlp_cmd + base_args + extra_args + ["-o", out_template, "--", url]
+
             try:
                 res = subprocess.run(
                     cmd,
@@ -528,7 +742,7 @@ async def transcrever_youtube(request: Request):
                     text=True,
                     encoding="utf-8",
                     errors="replace",
-                    timeout=120,
+                    timeout=35,
                 )
             except subprocess.TimeoutExpired:
                 ultimo_erro = "Tempo esgotado ao baixar o áudio do YouTube."
@@ -537,10 +751,19 @@ async def transcrever_youtube(request: Request):
             if res.returncode == 0:
                 baixou = True
                 break
+
             ultimo_erro = (res.stderr or "") + "\n" + (res.stdout or "")
+            low = ultimo_erro.lower()
+            if (
+                "private video" in low
+                or "video unavailable" in low
+                or "has been removed" in low
+                or "copyright" in low
+            ):
+                break
 
         if not baixou:
-            return {"error": _interpretar_erro_ytdlp(ultimo_erro)}
+            return {"error": _interpretar_erro_ytdlp(ultimo_erro, usou_cookies=bool(cookies_path))}
 
         raw_files = [
             os.path.join(tmp_dir, f)
